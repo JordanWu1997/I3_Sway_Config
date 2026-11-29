@@ -10,6 +10,7 @@ import textwrap
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 
 HEADER = re.compile(r"^--- (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)( v2)? ---$")
@@ -79,7 +80,8 @@ def parse_history(lines):
 
 
 def one_line(value: str) -> str:
-    return " ".join(value.split())
+    # NUL and unit separators are part of Rofi's row protocol.
+    return " ".join(value.translate({0: 32, 30: 32, 31: 32}).split())
 
 
 def label(entry: Notification) -> str:
@@ -91,8 +93,13 @@ def label(entry: Notification) -> str:
 
 def history_row(entry: Notification) -> str:
     # Rofi uses the icon property for the image. The theme places it after text.
-    icon = (entry.icon or str(FALLBACK_ICON)).replace("\n", "").replace("\x00", "")
-    meta = " ".join((entry.summary, entry.body)).replace("\n", " ").replace("\x00", "")
+    icon = entry.icon.translate({0: None, 10: None, 13: None, 30: None, 31: None})
+    if icon.startswith("file://"):
+        uri = urlsplit(icon)
+        icon = unquote(uri.path) if uri.netloc in ("", "localhost") else ""
+    if not icon or (icon.startswith("/") and not Path(icon).is_file()):
+        icon = str(FALLBACK_ICON)
+    meta = one_line(f"{entry.summary} {entry.body}")
     return f"{label(entry)}\0icon\x1f{icon}\x1fmeta\x1f{meta}"
 
 
@@ -127,11 +134,12 @@ def rofi(rows, prompt, message, selected=0, controls=False):
 
 def detail_rows(entry: Notification, width=120):
     """Wrap complete text into scrollable rows, preserving paragraph breaks."""
-    rows = [f"Time  │  {entry.when}", f"App   │  {entry.app}", "Summary"]
+    rows = [f"Time  │  {entry.when}", f"App   │  {one_line(entry.app)}", "Summary"]
     for heading, value in ((None, entry.summary), ("Body", entry.body)):
         if heading:
             rows.append(heading)
         for line in value.split("\n"):
+            line = line.translate({0: 32, 30: 32, 31: 32})
             rows.extend(textwrap.wrap(line, width=width, replace_whitespace=False,
                                       drop_whitespace=False, break_long_words=True,
                                       break_on_hyphens=False) or [" "])

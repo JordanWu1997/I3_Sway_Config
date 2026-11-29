@@ -18,7 +18,7 @@ get_memory_usage() {
 # Function to send notification
 send_notification() {
     local usage=$1
-    notify-send "High Memory Usage Alert" "Memory usage is at ${usage}%" -u critical -i "$HOME/.config/i3/share/64x64/notification.png"
+    notify-send -a "Memory" "High Memory Usage Alert" "Memory usage is at ${usage}%" -u critical -i "$HOME/.config/i3/share/64x64/notification.png"
 }
 
 # Replace a copy left running from an earlier login (see i3_single_instance.sh)

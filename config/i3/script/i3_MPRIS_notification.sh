@@ -22,18 +22,18 @@ MPRIS_notification () {
     case $1 in
         "playing")
             PLAYING=$(playerctl metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
-            notify-send -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
+            notify-send -a "Media" -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
             ;;
         "playing_all")
             PLAYING=$(playerctl metadata -a --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}\n")
-            notify-send -u low "MPRIS: All Playing" "$PLAYING" --icon=${ICON}
+            notify-send -a "Media" -u low "MPRIS: All Playing" "$PLAYING" --icon=${ICON}
             ;;
         "player_all")
-            notify-send -u low "MPRIS: Active Players" "$(playerctl --list-all)" --icon=${ICON}
+            notify-send -a "Media" -u low "MPRIS: Active Players" "$(playerctl --list-all)" --icon=${ICON}
             ;;
         "read_playing")
             PLAYING=$(playerctl metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
-            notify-send -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
+            notify-send -a "Media" -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
             espeak -v zh+f3 "$(playerctl metadata --format 'Now playing: {{ title }}')"
             ;;
         *)

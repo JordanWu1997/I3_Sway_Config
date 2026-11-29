@@ -31,7 +31,7 @@ scratchpad_operation () {
                 fi
                 i3-msg "[id="${WINDOW_ID}"] focus"
             else
-                notify-send -u "low" "i3 Scratchpad" "There are NO windows in scratchpad" --icon=${ICON}
+                notify-send -a "i3 Scratchpad" -u low 'Scratchpad' 'No windows are in the scratchpad' --icon="$ICON"
             fi
             ;;
         'select_and_send_focus_if_no_one_to_select')
@@ -46,7 +46,7 @@ scratchpad_operation () {
                 fi
                 i3-msg "[id="${WINDOW_ID}"] focus"
             else
-                notify-send -u "low" "i3 Scratchpad" "There are NO more windows in scratchpad\nLast focus window is sent to scratchpad" --icon="$ICON"
+                notify-send -a "i3 Scratchpad" -u low 'Scratchpad' 'No windows were in the scratchpad. Moving the focused floating window there.' --icon="$ICON"
                 i3-msg "floating focus"
                 i3-msg "move scratchpad"
             fi

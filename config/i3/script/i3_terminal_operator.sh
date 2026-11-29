@@ -49,7 +49,7 @@ terminal_operation () {
             fi
             # Check if input is vaild executable file
             if [[ ! $(command -v "$NEW_TERMINAL") ]]; then
-                notify-send -u low "i3 Terminal Operator" "Your input ${NEW_TERMINAL} is not an executable file" --icon="${ICON}"
+                notify-send -a "i3 Terminal" -u low "i3 Terminal Operator" "Your input ${NEW_TERMINAL} is not an executable file" --icon="${ICON}"
                 return
             fi
             # Set new terminal as default
@@ -59,7 +59,7 @@ terminal_operation () {
             # Reload configuration
             i3-msg reload
             # Notification
-            notify-send -u low "i3 Terminal Operator" "Default terminal is set to $NEW_TERMINAL" --icon="${ICON}"
+            notify-send -a "i3 Terminal" -u low "i3 Terminal Operator" "Default terminal is set to $NEW_TERMINAL" --icon="${ICON}"
             ;;
         "attach_to_tmux_session")
             attach_to_tmux_session $2 $3

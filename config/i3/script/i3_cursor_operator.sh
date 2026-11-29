@@ -93,20 +93,20 @@ move_cursor_inside_window () {
 cursor_operation () {
     case $1 in
         "enable_unclutter")
-            notify-send -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is enabled" --icon=${ICON}
+            notify-send -a "i3 Mouse" -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is enabled" --icon=${ICON}
             unclutter --timeout ${TIMEOUT} ${UNCLUTTER_OPTION}
             ;;
         "disable_unclutter")
-            notify-send -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is disabled" --icon=${ICON}
+            notify-send -a "i3 Mouse" -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is disabled" --icon=${ICON}
             killall unclutter
             ;;
         "set_unclutter_as_default")
             sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}"
-            notify-send -u "low" "Mouse Mode" "Set cursor auto-hiding (unclutter) as default" --icon=${ICON}
+            notify-send -a "i3 Mouse" -u "low" "Mouse Mode" "Set cursor auto-hiding (unclutter) as default" --icon=${ICON}
             ;;
         "set_no_unclutter_as_default")
             sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}"
-            notify-send -u "low" "Mouse Mode" "Set no cursor auto-hiding (unclutter) as default" --icon=${ICON}
+            notify-send -a "i3 Mouse" -u "low" "Mouse Mode" "Set no cursor auto-hiding (unclutter) as default" --icon=${ICON}
             ;;
         "enable_focus_follows_mouse")
             sed -i "${COL_FOCUS} s/.*/focus_follows_mouse yes/" ${WINDOW_CONFIG}

@@ -65,18 +65,18 @@ fi
 
 # --- Error Handling & Setup ---
 if [ ! -d "$BATTERY_DIR" ]; then
-    notify-send -u critical "Battery Status Error" "Device directory $BATTERY_DIR not found. Check BAT0 or BAT1." --icon="$ERROR_ICON"
+    notify-send -a "Battery" -u critical "Battery Status Error" "Device directory $BATTERY_DIR not found. Check BAT0 or BAT1." --icon="$ERROR_ICON"
     exit 1
 fi
 
 STATUS=$(cat "$BATTERY_DIR/status" 2>/dev/null)
 if [ "$STATUS" == "Unknown" ] || [ -z "$STATUS" ]; then
-    notify-send -u critical "Battery Status Error" "Could not read battery status or battery not present." --icon="$ERROR_ICON"
+    notify-send -a "Battery" -u critical "Battery Status Error" "Could not read battery status or battery not present." --icon="$ERROR_ICON"
     exit 1
 fi
 
 # --- Variables for Notification Content ---
-NOTIFICATION_TITLE="Battery Info"
+NOTIFICATION_TITLE="Battery"
 CAPACITY=$(cat "$BATTERY_DIR/capacity" 2>/dev/null)
 NOTIFICATION_BODY="Charge: ${CAPACITY:-unknown}%\nStatus: $STATUS\n"
 ICON="battery-good" # Default icon
@@ -137,4 +137,4 @@ else
 fi
 
 # --- Send Notification ---
-notify-send -i "$ICON" -u low -a "$NOTIFICATION_TITLE" " " "$NOTIFICATION_BODY"
+notify-send -i "$ICON" -u low -a "$NOTIFICATION_TITLE" "Battery status" "$(printf '%b' "$NOTIFICATION_BODY")"

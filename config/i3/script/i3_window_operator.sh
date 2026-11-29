@@ -271,7 +271,7 @@ _window_geometry_ask () {
         if (( rofi_status != 0 )); then
             if [[ -s $rofi_error ]]; then
                 cat "$rofi_error" >&2
-                notify-send -u critical 'Window size input' 'Rofi could not open the custom size prompt. Check the i3 log.' --icon="$ICON" || true
+                notify-send -a "i3 Windows" -u critical 'Window size input' 'Rofi could not open the custom size prompt. Check the i3 log.' --icon="$ICON" || true
             fi
             rm -f "$rofi_error"
             return "$rofi_status"
@@ -331,7 +331,7 @@ _window_notify_if_single_tiled () {
     tiled_axes=$(_window_tiled_resize_axes "$tree" "$focus_window_id" 2>/dev/null) || return 1
     read -r tiled_count _ <<< "$tiled_axes"
     if (( tiled_count <= 1 )); then
-        notify-send -u low 'Resize tiled window' 'Only one tiled window is present.' --icon="$ICON"
+        notify-send -a "i3 Windows" -u low 'Resize tiled window' 'Only one tiled window is present.' --icon="$ICON"
         return 0
     fi
     return 1
@@ -381,11 +381,11 @@ resize_to_input_and_move_floating_to_input_in_one () {
         tiled_axes=$(_window_tiled_resize_axes "$tree" "$focus_window_id") || return 1
         read -r tiled_count can_resize_width can_resize_height <<< "$tiled_axes"
         if (( tiled_count <= 1 )); then
-            notify-send -u low 'Resize tiled window' 'Only one tiled window is present.' --icon="$ICON"
+            notify-send -a "i3 Windows" -u low 'Resize tiled window' 'Only one tiled window is present.' --icon="$ICON"
             return 0
         fi
         if (( ! can_resize_width && ! can_resize_height )); then
-            notify-send -u low 'Resize tiled window' 'No horizontal or vertical split can be resized here.' --icon="$ICON"
+            notify-send -a "i3 Windows" -u low 'Resize tiled window' 'No horizontal or vertical split can be resized here.' --icon="$ICON"
             return 0
         fi
         read -r win_x win_y win_width win_height < <(
@@ -796,7 +796,7 @@ window_operation () {
                 i3_cursor_operator.sh move_cursor_inside_window top_titlebar
             else
                 i3-msg "sticky toggle"
-                notify-send -u low "i3 Window Manager" "Cannot get focused window sticky status\nWindow stickiness is just toggled" --icon=${ICON}
+                notify-send -a "i3 Windows" -u low 'Window stickiness' 'Could not read its previous state. Stickiness was toggled.' --icon="$ICON"
             fi
             ;;
         "show_geometry")
@@ -805,7 +805,7 @@ window_operation () {
             HEIGHT=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).rect.height')
             WIDTH=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).rect.width')
             NAME=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).name')
-            notify-send -u low "i3 Window Manager" "Current WD: ${WINDOW_GEOMETRY} (ID: ${FOCUS_WINDOW_ID})\nCurrent WS: ${WIDTH}x${HEIGHT} (NAME: ${NAME})" --icon=${ICON}
+            notify-send -a "i3 Windows" -u low 'Window geometry' "Window: ${WINDOW_GEOMETRY} (ID: ${FOCUS_WINDOW_ID})"$'\n'"Workspace: ${WIDTH}x${HEIGHT} (${NAME})" --icon="$ICON"
             ;;
         "resize_to_input")
             resize_to_input

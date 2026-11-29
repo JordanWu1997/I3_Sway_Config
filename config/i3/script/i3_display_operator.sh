@@ -7,17 +7,17 @@ display_run () {
     local description=$1 status
     shift
     if "$@"; then
-        notify-send -u low "Set Display" "$description" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u low "Set Display" "$description" --icon="$ICON" || true
     else
         status=$?
-        notify-send -u critical "Display change failed" "$description" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "$description" --icon="$ICON" || true
         return "$status"
     fi
 }
 
 # Read one XRandR snapshot so connector names and connection states agree.
 XRANDR_QUERY=$(xrandr --query) || {
-    notify-send -u critical "Display change failed" "Could not read display outputs" --icon="$ICON" || true
+    notify-send -a "i3 Displays" -u critical "Display change failed" "Could not read display outputs" --icon="$ICON" || true
     exit 1
 }
 eDP1=$(awk '$1 ~ /^eDP-?[0-9]+$/ && $2 ~ /^(connected|disconnected)$/ {print $1; exit}' <<< "$XRANDR_QUERY")
@@ -132,22 +132,22 @@ restore_laptop_display () {
     # enabling a disabled output; --preferred also resets an active panel.
     if ! xrandr --output "$eDP1" --auto --primary --pos 0x0 --rotate normal --scale 1x1 ||
        ! xrandr --output "$eDP1" --preferred --primary --pos 0x0 --rotate normal --scale 1x1; then
-        notify-send -u critical "Display change failed" "Could not enable $eDP1; other outputs were left on" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $eDP1; other outputs were left on" --icon="$ICON" || true
         return 1
     fi
     output_state=$(xrandr --query) || return 1
     if ! awk -v output="$eDP1" '$1 == output && $2 == "connected" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {found=1} END {exit !found}' <<< "$output_state"; then
-        notify-send -u critical "Display change failed" "$eDP1 is not active; other outputs were left on" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "$eDP1 is not active; other outputs were left on" --icon="$ICON" || true
         return 1
     fi
     mapfile -t displays < <(awk -v internal="$eDP1" '$1 != internal && $2 ~ /^(connected|disconnected)$/ && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1}' <<< "$output_state")
     for display in "${displays[@]}"; do
         xrandr --output "$display" --off || {
-            notify-send -u critical "Display change failed" "Could not disable $display" --icon="$ICON" || true
+            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not disable $display" --icon="$ICON" || true
             return 1
         }
     done
-    notify-send -u low "Set Display" "$eDP1 laptop layout applied" --icon="$ICON" || true
+    notify-send -a "i3 Displays" -u low "Set Display" "$eDP1 laptop layout applied" --icon="$ICON" || true
 }
 
 safe_connected_display () {
@@ -155,7 +155,7 @@ safe_connected_display () {
 
     # A failed preset may have changed part of the layout; choose from a fresh snapshot.
     XRANDR_QUERY=$(xrandr --query) || {
-        notify-send -u critical "Display change failed" "Could not recheck display outputs; keeping the current layout" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not recheck display outputs; keeping the current layout" --icon="$ICON" || true
         return 1
     }
 
@@ -167,22 +167,22 @@ safe_connected_display () {
         [[ -n "$output" ]] || output=$(awk '$2 == "connected" {print $1; exit}' <<< "$XRANDR_QUERY")
     fi
     if [[ -z "$output" ]]; then
-        notify-send -u critical "Display change failed" "No connected display found; keeping the current layout" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "No connected display found; keeping the current layout" --icon="$ICON" || true
         return 1
     fi
 
     # Never disable another output in an unfamiliar display arrangement.
     if ! xrandr --output "$output" --auto --primary; then
-        notify-send -u critical "Display change failed" "Could not enable $output; keeping the current layout" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $output; keeping the current layout" --icon="$ICON" || true
         return 1
     fi
     state=$(xrandr --query) || return 1
     if ! awk -v selected="$output" '$1 == selected && $2 == "connected" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {found=1} END {exit !found}' <<< "$state"; then
-        notify-send -u critical "Display change failed" "$output did not become active; other outputs were left on" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "$output did not become active; other outputs were left on" --icon="$ICON" || true
         return 1
     fi
     [[ $quiet == quiet ]] ||
-        notify-send -u low "Set Display" "Safe layout: $output active; other outputs left unchanged" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u low "Set Display" "Safe layout: $output active; other outputs left unchanged" --icon="$ICON" || true
 }
 
 # Turn on every connected display that is still off, to the right of the rightmost
@@ -201,16 +201,16 @@ extend_new_outputs () {
         else
             xrandr --output "$output" --auto --primary
         fi || {
-            notify-send -u critical "Display change failed" "Could not turn on $output" --icon="$ICON" || true
+            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not turn on $output" --icon="$ICON" || true
             return 1
         }
         added+=("$output")
         anchor=$output
     done < <(awk '$2 == "connected" && $0 !~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1}' <<< "$state")
     if (( ${#added[@]} )); then
-        notify-send -u low "Set Display" "Extended to ${added[*]}" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u low "Set Display" "Extended to ${added[*]}" --icon="$ICON" || true
     else
-        notify-send -u low "Set Display" "All connected displays are already on" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u low "Set Display" "All connected displays are already on" --icon="$ICON" || true
     fi
 }
 
@@ -238,7 +238,7 @@ auto_adjust () {
             [[ "$eDP1_STATUS" == connected ]] && break
         done
         if [[ "$eDP1_STATUS" != connected ]]; then
-            notify-send -u critical "Display change failed" "$eDP1 is not connected; keeping the current layout" --icon="$ICON" || true
+            notify-send -a "i3 Displays" -u critical "Display change failed" "$eDP1 is not connected; keeping the current layout" --icon="$ICON" || true
             return 1
         fi
     fi
@@ -253,7 +253,7 @@ auto_adjust () {
     if (( ${#externals[@]} > 1 )); then
         # --auto leaves an active panel's mode alone; no --primary, so the primary stays
         xrandr --output "$eDP1" --auto || {
-            notify-send -u critical "Display change failed" "Could not enable $eDP1" --icon="$ICON" || true
+            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $eDP1" --icon="$ICON" || true
             return 1
         }
         extend_new_outputs
@@ -356,7 +356,7 @@ choose_connected_display () {
     local -a displays=()
     mapfile -t displays < <(awk '$2 == "connected" {print $1}' <<< "$XRANDR_QUERY")
     if (( ${#displays[@]} == 0 )); then
-        notify-send -u critical "Display change failed" "No connected outputs" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "No connected outputs" --icon="$ICON" || true
         return 1
     fi
     DISPLAY_AUTO_SELECTED=no
@@ -412,7 +412,7 @@ select_display_mode () {
         in_output && $1 ~ /^[0-9]+x[0-9]+/ {print $1}
     ' <<< "$XRANDR_QUERY")
     if (( ${#modes[@]} == 0 )); then
-        notify-send -u critical "Display change failed" "No modes for $SELECTED_DISPLAY" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "No modes for $SELECTED_DISPLAY" --icon="$ICON" || true
         return 1
     fi
     selected_mode=$(printf '%s\n' "${modes[@]}" 'off' |
@@ -432,7 +432,7 @@ select_display_position () {
     choose_connected_display 'Position' || return 1
     geometry=$(active_output_geometry "$SELECTED_DISPLAY")
     if [[ ! $geometry =~ ^([0-9]+)x([0-9]+)([+-][0-9]+)([+-][0-9]+)$ ]]; then
-        notify-send -u critical "Display change failed" "Enable $SELECTED_DISPLAY before moving it" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "Enable $SELECTED_DISPLAY before moving it" --icon="$ICON" || true
         return 1
     fi
     current_position="${BASH_REMATCH[3]},${BASH_REMATCH[4]}"
@@ -460,13 +460,13 @@ select_display_position () {
                 -mesg "Current: $current_position · Example: 1920,0 · Esc: cancel" </dev/null) || return 0
             [[ -n $input_pos ]] || return 0
             [[ $input_pos == *,* && ${input_pos#*,} != *,* ]] || {
-                notify-send -u critical "Display change failed" "Enter two coordinates as X,Y" --icon="$ICON" || true
+                notify-send -a "i3 Displays" -u critical "Display change failed" "Enter two coordinates as X,Y" --icon="$ICON" || true
                 return 1
             }
             x_expr=${input_pos%%,*}
             y_expr=${input_pos#*,}
             pos_x=$(evaluate_coordinate "$x_expr") && pos_y=$(evaluate_coordinate "$y_expr") || {
-                notify-send -u critical "Display change failed" "Invalid position: $input_pos" --icon="$ICON" || true
+                notify-send -a "i3 Displays" -u critical "Display change failed" "Invalid position: $input_pos" --icon="$ICON" || true
                 return 1
             }
             display_run "$SELECTED_DISPLAY moved to ${pos_x}x${pos_y}" \
@@ -492,7 +492,7 @@ select_display_scale () {
     [[ -n $selected_scale ]] || return 0
     if [[ ! $selected_scale =~ ^([0-9]+([.][0-9]+)?|[.][0-9]+)$ ]] ||
         ! awk -v value="$selected_scale" 'BEGIN {exit !(value > 0)}'; then
-        notify-send -u critical "Display change failed" "Scale must be a positive number" --icon="$ICON" || true
+        notify-send -a "i3 Displays" -u critical "Display change failed" "Scale must be a positive number" --icon="$ICON" || true
         return 1
     fi
     display_run "$SELECTED_DISPLAY scaled to $selected_scale" \
@@ -605,7 +605,7 @@ display_operation () {
         "show_display_layout")
             local layout
             layout=$(xrandr --listmonitors) || return 1
-            notify-send -u low "Display Mode" "$layout" --icon="${ICON}"
+            notify-send -a "i3 Displays" -u low "Display Mode" "$layout" --icon="${ICON}"
             ;;
         *)
             show_wrong_usage_message

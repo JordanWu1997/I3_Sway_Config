@@ -340,7 +340,7 @@ login_summary() {
     attention=$( { collect_status; collect_session; collect_health; } | needs_attention | grep -v '^Caffeine' )
     [[ -n $attention ]] && body+=$'\n\n⚠ '"${attention//$'\n'/$'\n⚠ '}"
     body+=$'\n\nHelp: Super+Shift+/ · Full status: Ctrl+Alt+S, then s'
-    notify-send -u normal -t 20000 "Session started" "$body" --icon="$ICON"
+    notify-send -a "i3 Session" -u normal -t 20000 "Session started" "$body" --icon="$ICON"
 }
 
 case ${1:-show} in

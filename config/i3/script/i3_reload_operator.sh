@@ -5,9 +5,9 @@ ICON="$HOME/.config/i3/share/64x64/reload.png"
 report_reload () {
     local label=$1 status=$2
     if (( status == 0 )); then
-        notify-send -u low "Reload Mode" "$label" --icon="$ICON" || true
+        notify-send -a "i3 Reload" -u low "Reload Mode" "$label" --icon="$ICON" || true
     else
-        notify-send -u critical "Reload failed" "$label" --icon="$ICON" || true
+        notify-send -a "i3 Reload" -u critical "Reload failed" "$label" --icon="$ICON" || true
     fi
     return "$status"
 }

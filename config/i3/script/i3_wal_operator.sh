@@ -73,9 +73,9 @@ wal_operation () {
 
 # Main
 if wal_operation "$OPERATION"; then
-    notify-send -u low "Theme Mode" "$WAL_MESSAGE" --icon="$ICON" || true
+    notify-send -a "i3 Theme" -u low "Theme Mode" "$WAL_MESSAGE" --icon="$ICON" || true
 else
     status=$?
-    notify-send -u critical "Theme change failed" "$OPERATION" --icon="$ICON" || true
+    notify-send -a "i3 Theme" -u critical "Theme change failed" "$OPERATION" --icon="$ICON" || true
     exit "$status"
 fi

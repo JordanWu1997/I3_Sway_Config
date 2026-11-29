@@ -26,30 +26,30 @@ show_help_message () {
 autotiling_operation () {
     case $1 in
         "disable_autotiling")
-            notify-send -u "low" "i3 Autotiling" "i3 Autotiling is disabled" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 Autotiling is disabled" --icon="${ICON}"
             killall autotiling
             ;;
         "enable_dwindling")
             killall autotiling
-            notify-send -u "low" "i3 Autotiling" "i3 dwindling layout is enabled" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 dwindling layout is enabled" --icon="${ICON}"
             autotiling
             ;;
         "enable_master_stack")
             killall autotiling
-            notify-send -u "low" "i3 Autotiling" "i3 master-stack layout is enabled" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 master-stack layout is enabled" --icon="${ICON}"
             autotiling --limit 2
             ;;
         "set_dwindling_as_default")
             sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}"
-            notify-send -u "low" "i3 Autotiling" "Set dwindling layout as default" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set dwindling layout as default" --icon="${ICON}"
             ;;
         "set_master_stack_as_default")
             sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling \-\-limit 2/" "${STARTUP_CONFIG}"
-            notify-send -u "low" "i3 Autotiling" "Set master-stack layout as default" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set master-stack layout as default" --icon="${ICON}"
             ;;
         "set_no_autotiling_as_default")
             sed -i "$COL_AUTOTILING s/.*/\#exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}"
-            notify-send -u "low" "i3 Autotiling" "Set no auto-tiling layout as default" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set no auto-tiling layout as default" --icon="${ICON}"
             ;;
         *)
             show_wrong_usage_message

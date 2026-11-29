@@ -146,7 +146,7 @@ show_nagbar(){
 
 show_notify(){
     local icon="${NOTIFY_ICON:-$HOME/.config/i3/share/64x64/notification.png}"
-    notify-send -u critical -i "$icon" "$1"
+    notify-send -a "Battery" -u critical -i "$icon" "Low battery" "$1"
 }
 
 play_sound(){

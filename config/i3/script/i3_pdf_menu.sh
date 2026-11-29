@@ -311,7 +311,7 @@ pdf_review_files() {
                     done
                 fi
                 if command -v dunstify >/dev/null 2>&1; then
-                    choice=$(dunstify --action='keep,Keep Open' \
+                    choice=$(dunstify -a 'i3 PDF review' -i "$HOME/.config/i3/share/64x64/picture.png" --action='keep,Keep open and continue' \
                         --action='close,Close PDF' --action='end,End Review' \
                         --timeout=0 'PDF review' "$(basename -- "$file")") || return 0
                 else

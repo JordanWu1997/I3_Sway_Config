@@ -29,9 +29,9 @@ spotifyd_operation () {
     case $1 in
         "status")
             if [[ -n $(pgrep -f ^spotifyd) ]]; then
-                notify-send "Spotifyd" "Spotifyd is active" --icon=${ICON}
+                notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is active" --icon=${ICON}
             else
-                notify-send "Spotifyd" "Spotifyd is not active" --icon=${ICON}
+                notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is not active" --icon=${ICON}
             fi
             ;;
         "playing")
@@ -41,40 +41,40 @@ spotifyd_operation () {
             else
                 PLAYING=$(spt playback --device 'spotifyd' --format "Title: %t\nPublisher: %a\nPodcast: %h")
             fi
-            notify-send -u low -r ${NOTIFY_ID} "Spotifyd" "${PLAYING}" --icon="${ICON}"
+            notify-send -a "Spotifyd" -u low -r ${NOTIFY_ID} "Spotifyd" "${PLAYING}" --icon="${ICON}"
             ;;
         "enable")
             spotifyd
-            notify-send "Spotifyd" "Spotifyd is enabled" --icon=${ICON}
+            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is enabled" --icon=${ICON}
             ;;
         "disable")
             killall spotifyd
-            notify-send "Spotifyd" "Spotifyd is disabled" --icon=${ICON}
+            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is disabled" --icon=${ICON}
             ;;
         "attach")
             spt playback --transfer spotifyd
-            notify-send "Spotifyd" "Spotifyd is attatched to spt" --icon=${ICON}
+            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is attatched to spt" --icon=${ICON}
             ;;
         "reload")
             killall spotifyd
             spotifyd
-            notify-send "Spotifyd" "Spotifyd is reloaded" --icon=${ICON}
+            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is reloaded" --icon=${ICON}
             ;;
         "reload_and_attach")
             killall spotifyd
             spotifyd
             sleep 1.5
             spt playback --transfer spotifyd
-            notify-send "Spotifyd" "Spotifyd is reloaded and attached to spt" --icon=${ICON}
+            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is reloaded and attached to spt" --icon=${ICON}
             ;;
         "enable_track_repeat")
             ps -aux | grep "bash ${I3_SCRIPT}/i3_spt_track_repeat.sh" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
-            notify-send -u "low" "Spotifyd" "Track repeat is enabled" --icon=${ICON}
+            notify-send -a "Spotifyd" -u "low" "Spotifyd" "Track repeat is enabled" --icon=${ICON}
             i3_spt_track_repeat.sh
             ;;
         "disable_track_repeat")
-            notify-send -u "low" "Spotifyd" "Track repeat is disabled" --icon=${ICON}
+            notify-send -a "Spotifyd" -u "low" "Spotifyd" "Track repeat is disabled" --icon=${ICON}
             ps -aux | grep "bash ${I3_SCRIPT}/i3_spt_track_repeat.sh" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             ;;

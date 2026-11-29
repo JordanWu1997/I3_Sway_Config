@@ -122,16 +122,16 @@ automark_operation () {
     ICON="$HOME/.config/i3/share/64x64/abc.png"
     case $1 in
         "enable")
-            notify-send -u "low" "i3 Automark" "i3 automark is enabled" --icon="${ICON}"
+            notify-send -a "i3 Automark" -u "low" "i3 Automark" "i3 automark is enabled" --icon="${ICON}"
             python3 $I3_SCRIPT/i3_automark_daemon.py
             ;;
         "disable")
-            notify-send -u "low" "i3 Automark" "i3 automark is disabled" --icon="${ICON}"
+            notify-send -a "i3 Automark" -u "low" "i3 Automark" "i3 automark is disabled" --icon="${ICON}"
             ps -aux | grep "python3 ${I3_SCRIPT}/i3_automark_daemon.py" | grep -v 'grep' | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             ;;
         "reload")
-            notify-send -u "low" "i3 Automark" "Reload i3 automark" --icon="${ICON}"
+            notify-send -a "i3 Automark" -u "low" "i3 Automark" "Reload i3 automark" --icon="${ICON}"
             ps -aux | grep "python3 $I3_SCRIPT/i3_automark_daemon.py" | grep -v 'grep' | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             python3 $I3_SCRIPT/i3_automark_daemon.py
@@ -165,7 +165,7 @@ automark_operation () {
             local status=0
             for_each_i3_session restart_session_automark_daemon || status=1
             if [[ ${2:-} == 'verbose' ]]; then
-                for_each_i3_session --unique-dbus notify-send -u low "i3 Automark" \
+                for_each_i3_session --unique-dbus notify-send -a "i3 Automark" -u low "i3 Automark" \
                     "Automark restart requested by cron" --icon="${ICON}" || true
             fi
             return "$status"

@@ -126,7 +126,7 @@ reload_dunst () {
     dunst > /dev/null 2>&1 &
     sleep 1
     if pidof dunst >/dev/null 2>&1; then
-        notify-send -u low "Dunst" "Dunst is up and running" --icon="$ICON" || true
+        notify-send -a 'i3 Notifications' -u low 'Service restarted' 'Notifications are available again' --icon="$ICON" || true
     else
         printf 'Dunst failed to start.\n' >&2
         return 1
@@ -136,8 +136,8 @@ reload_dunst () {
 set_idle_expiry () {
     local threshold message
     case "$1" in
-        expire) threshold=0; message='Notifications now expire while you are idle' ;;
-        keep) threshold=120; message='Notifications now stay after 120 seconds of idle time' ;;
+        expire) threshold=0; message='Notifications will expire normally while you are idle' ;;
+        keep) threshold=120; message='Notifications stay visible after you have been idle for 120 seconds' ;;
         *) return 2 ;;
     esac
 
@@ -148,7 +148,7 @@ set_idle_expiry () {
     sed -i -E "s/^([[:space:]]*idle_threshold[[:space:]]*=[[:space:]]*).*/\1${threshold}/" "$DUNST_CONFIG" || return 1
     # Restarting dunst clears shown notifications and history-pop; log.txt keeps them
     reload_dunst || return 1
-    notify-send -u low "Dunst" "$message" --icon="$ICON"
+    notify-send -a 'i3 Notifications' -u low 'Idle behavior' "$message" --icon="$ICON"
 }
 
 enable_dunst_logger () {
@@ -164,9 +164,9 @@ disable_dunst_logger () {
 
 show_dunst_logger_status () {
     if ps -aux | grep "[bash] $HOME/.config/i3/script/i3_notify_logger.sh"; then
-        notify-send "Dunst" "Dunst logger is running" --icon=${ICON}
+        notify-send -a 'i3 Notifications' 'Logging' 'Saving new notifications is on (30-day history)' --icon="$ICON"
     else
-        notify-send "Dunst" "Dunst logger is NOT running" --icon=${ICON}
+        notify-send -a 'i3 Notifications' 'Logging' 'Saving new notifications is off; existing history remains available' --icon="$ICON"
     fi
 }
 
@@ -202,10 +202,12 @@ dunst_operation () {
             ;;
         "enable_dunst_logger")
             disable_dunst_logger
-            enable_dunst_logger
+            enable_dunst_logger || return 1
+            notify-send -a 'i3 Notifications' -u low 'Logging' 'Saving new notifications is on (30-day history)' --icon="$ICON"
             ;;
         "disable_dunst_logger")
             disable_dunst_logger
+            notify-send -a 'i3 Notifications' -u low 'Logging' 'Saving new notifications is off; existing history remains available' --icon="$ICON"
             ;;
         "show_dunst_logger_status")
             show_dunst_logger_status

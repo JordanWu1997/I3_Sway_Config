@@ -129,7 +129,7 @@ stdbuf -oL xinput test-xi2 --root | awk '
             current = held_mask()
             for (i = 1; i <= rule_count; i++)
                 if (trigger[i] != "" && key == trigger[i] && current == mask[i])
-                    system("notify-send -u low -h string:x-dunst-stack-tag:keypress-" i \
+                    system("notify-send -a " quote("i3 Keyboard") " -u low -i " quote(ENVIRON["HOME"] "/.config/i3/share/64x64/keyboard.png") " -h string:x-dunst-stack-tag:keypress-" i \
                         " " quote(title[i]) " " quote(body[i]))
             down[key] = 1
         }

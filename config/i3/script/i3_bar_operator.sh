@@ -134,9 +134,9 @@ bar_operation () {
             ;;
         "bar_reload")
             if restart_session_i3bar; then
-                notify-send -u low "Bar Mode" "i3bar restart requested" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
+                notify-send -a "i3 Bar" -u low "Bar Mode" "i3bar restart requested" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
             else
-                notify-send -u critical "Bar Mode" "Could not request i3bar restart" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
+                notify-send -a "i3 Bar" -u critical "Bar Mode" "Could not request i3bar restart" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
                 return 1
             fi
             ;;
@@ -150,7 +150,7 @@ bar_operation () {
             for_each_i3_session restart_session_i3bar || status=1
             # Verbose (once per D-Bus bus, sessions sharing one dunst get one popup)
             if [[ ${2:-} == 'verbose' ]]; then
-                for_each_i3_session --unique-dbus notify-send -u low "Bar Mode" \
+                for_each_i3_session --unique-dbus notify-send -a "i3 Bar" -u low "Bar Mode" \
                     "i3bar restart requested by cron" \
                     --icon="$HOME/.config/i3/share/64x64/reload.png" || true
             fi

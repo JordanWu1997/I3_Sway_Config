@@ -42,21 +42,21 @@ kdeconnect_operation () {
     ICON="$HOME/.config/i3/share/64x64/cursor.png"
     case $1 in
         "reload_kdeconnect")
-            notify-send -u "low" "i3 kdeconnect" "Reload Kdeconnect daemon" --icon=${ICON}
+            notify-send -a "KDE Connect" -u "low" "i3 kdeconnect" "Reload Kdeconnect daemon" --icon=${ICON}
             killall kdeconnectd
             kdeconnect-cli --refresh
             ;;
         "enable_pointer")
-            notify-send -u "low" "i3 kdeconnect" "Pointer daemon is enabled" --icon=${ICON}
+            notify-send -a "KDE Connect" -u "low" "i3 kdeconnect" "Pointer daemon is enabled" --icon=${ICON}
             python3 $I3_SCRIPT/i3_kdeconnect_pointer_daemon.py
             ;;
         "disable_pointer")
-            notify-send -u "low" "i3 kdeconnect" "Pointer daemon is disabled" --icon=${ICON}
+            notify-send -a "KDE Connect" -u "low" "i3 kdeconnect" "Pointer daemon is disabled" --icon=${ICON}
             ps -aux | grep "python3 ${I3_SCRIPT}/i3_kdeconnect_pointer_daemon.py" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             ;;
         "reload_pointer")
-            notify-send -u "low" "i3 kdeconnect" "Reload pointer daemon" --icon=${ICON}
+            notify-send -a "KDE Connect" -u "low" "i3 kdeconnect" "Reload pointer daemon" --icon=${ICON}
             ps -aux | grep "python3 $I3_SCRIPT/i3_kdeconnect_pointer_daemon.py" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             python3 $I3_SCRIPT/i3_kdeconnect_pointer_daemon.py
@@ -99,7 +99,7 @@ kdeconnect_operation () {
             # Pointer daemon: per i3 session
             for_each_i3_session restart_session_pointer_daemon || status=1
             if [[ ${2:-} == 'verbose' ]]; then
-                for_each_i3_session --unique-dbus notify-send -u low "i3 kdeconnect" \
+                for_each_i3_session --unique-dbus notify-send -a "KDE Connect" -u low "i3 kdeconnect" \
                     "Kdeconnect restart requested by cron" --icon="${ICON}" || true
             fi
             return "$status"

@@ -51,11 +51,11 @@ if [ -z $1 ]; then
     fi
     replace_all_wal_color_files ${THEME}
     reload_after_replacement
-    notify-send -u low "Template Theme" "Theme ${THEME} is applied" --icon="${ICON}"
+    notify-send -a "i3 Theme" -u low "Template Theme" "Theme ${THEME} is applied" --icon="${ICON}"
 else
     if verify_input_template $1; then
         replace_all_wal_color_files $1
         reload_after_replacement
-        notify-send -u low "Template Theme" "Theme $1 is applied" --icon="${ICON}"
+        notify-send -a "i3 Theme" -u low "Template Theme" "Theme $1 is applied" --icon="${ICON}"
     fi
 fi

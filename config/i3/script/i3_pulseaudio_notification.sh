@@ -60,9 +60,9 @@ pulseaudio_notification () {
             NOTIFY_SEND_VERSION=$(notify-send -v | tr ' ' '\n' | grep '\.' | cut -d. -f 2)
             if (( $(echo ${NOTIFY_SEND_VERSION}) > 7 | bc -l )); then
                 NOTIFY_ID=99709201
-                notify-send -r ${NOTIFY_ID} -u low -a "Volume" "${CONTEXT}" --icon="${ICON}"
+                notify-send -r ${NOTIFY_ID} -u low -a "Audio" "Output volume" "${CONTEXT}" --icon="${ICON}"
             else
-                notify-send -u low -a "Volume" "${CONTEXT}" --icon="${ICON}"
+                notify-send -u low -a "Audio" "Output volume" "${CONTEXT}" --icon="${ICON}"
             fi
             ;;
         'source')
@@ -82,9 +82,9 @@ pulseaudio_notification () {
             NOTIFY_SEND_VERSION=$(notify-send -v | tr ' ' '\n' | grep '\.' | cut -d. -f 2)
             if (( $(echo ${NOTIFY_SEND_VERSION}) > 7 | bc -l )); then
                 NOTIFY_ID=99709201
-                notify-send -r ${NOTIFY_ID} -u low -a "Volume" "${CONTEXT}" --icon="${ICON}"
+                notify-send -r ${NOTIFY_ID} -u low -a "Audio" "Microphone volume" "${CONTEXT}" --icon="${ICON}"
             else
-                notify-send -u low -a "Volume" "${CONTEXT}" --icon="${ICON}"
+                notify-send -u low -a "Audio" "Microphone volume" "${CONTEXT}" --icon="${ICON}"
             fi
             ;;
         *)

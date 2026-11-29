@@ -27,7 +27,7 @@ ensure_config () {
     [[ -f "$FLASHFOCUS_DIR/flashfocus.yml" ]] && return 0
     mkdir -p "$FLASHFOCUS_DIR"
     ln -sfn "$FLASHFOCUS_DIR/flashfocus_transparency.yml" "$FLASHFOCUS_DIR/flashfocus.yml"
-    notify-send -u normal -i "$ICON" "Flashfocus" \
+    notify-send -a "i3 Focus effect" -u normal -i "$ICON" "Flashfocus" \
         "flashfocus.yml was missing; set the default to transparency. Change it with Super+Shift+C, f, s" || true
 }
 
@@ -88,7 +88,7 @@ start_flashfocus () {
     setsid -f flashfocus >"$LOG" 2>&1 </dev/null
     sleep 2
     if ! running; then
-        notify-send -u critical -i "$ICON" "Flashfocus exited" \
+        notify-send -a "i3 Focus effect" -u critical -i "$ICON" "Flashfocus exited" \
             "$(tail -n 5 "$LOG" 2>/dev/null)"$'\n'"(full log: $LOG)" || true
         return 1
     fi

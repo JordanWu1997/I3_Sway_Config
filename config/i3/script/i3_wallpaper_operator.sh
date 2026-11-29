@@ -55,35 +55,36 @@ feh_operation () {
             if [[  "$FEH_WALLPAPER" != "$DEFAULT_WALLPAPER" ]]; then
                 rm -f "$DEFAULT_WALLPAPER"
                 cp "$FEH_WALLPAPER" "$DEFAULT_WALLPAPER"
-                notify-send -u low "Wallpaper Mode" "Save current as default" --icon=${ICON}
+                notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Save current as default" --icon=${ICON}
             else
-                notify-send -u low "Wallpaper Mode" "Already saved as default wallpaper" --icon=${ICON}
+                notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Already saved as default wallpaper" --icon=${ICON}
             fi
             ;;
         "save_current")
             cp "$FEH_WALLPAPER" "$WALLPAPERF"
-            notify-send -u low "Wallpaper Mode" "Save current to favorite" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Save current to favorite" --icon=${ICON}
             ;;
         "show_current")
-            notify-send -u low "Wallpaper Mode" "Current feh: $(echo "$FEH_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Current feh: $(echo "$FEH_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
             ;;
         "random")
             WALLPAPER=$(find "$3" -name '*.*g' | shuf -n1)
-            feh --bg-fill "$WALLPAPER"
-            notify-send -u low "Wallpaper Mode" "Random from $(basename $3)\n$WALLPAPER" --icon=${ICON}
+            [[ -n $WALLPAPER ]] || return 1
+            feh --bg-fill "$WALLPAPER" || return 1
+            notify-send -a "i3 Wallpaper" -u low 'Wallpaper changed' "Random from $(basename "$3")"$'\n'"$WALLPAPER" --icon="$ICON"
             ;;
         "select")
             WALLPAPER=$(find "$3" -name '*.*g' | rofi -config "$ROFI_SELECTOR_CONFIG" -dmenu -i -p "$(basename $3)")
             if [[ -z "$WALLPAPER" ]]; then
                 return
             fi
-            feh --bg-fill "$WALLPAPER"
-            notify-send -u low "Wallpaper Mode" "Select from $(basename $3)\n$WALLPAPER" --icon=${ICON}
+            feh --bg-fill "$WALLPAPER" || return 1
+            notify-send -a "i3 Wallpaper" -u low 'Wallpaper changed' "Selected from $(basename "$3")"$'\n'"$WALLPAPER" --icon="$ICON"
             ;;
         # Feh-ONLY
         "restore_default")
             feh --bg-fill "$DEFAULT_WALLPAPER"
-            notify-send -u low "Wallpaper Mode" "Restore wallpaper to default" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Restore wallpaper to default" --icon=${ICON}
             ;;
         *)
             show_wrong_usage_message
@@ -102,48 +103,50 @@ variety_operation () {
             if [[ "$VARIETY_WALLPAPER" != "$DEFAULT_WALLPAPER" ]]; then
                 rm -f "$DEFAULT_WALLPAPER"
                 cp "$VARIETY_WALLPAPER" "$DEFAULT_WALLPAPER"
-                notify-send -u low "Variety Mode" "Save current as default wallpaper (VARIETY)" --icon=${ICON}
+                notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Save current as default wallpaper (VARIETY)" --icon=${ICON}
             else
-                notify-send -u low "Variety Mode" "Already saved as default wallpaper" --icon=${ICON}
+                notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Already saved as default wallpaper" --icon=${ICON}
             fi
             ;;
         "save_current")
             variety --favorite
-            notify-send -u low "Variety Mode" "Save to Favorite (VARIETY)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Save to Favorite (VARIETY)" --icon=${ICON}
             ;;
         "show_current")
-            notify-send -u low "Variety Mode" "Current variety: $(echo "$VARIETY_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Current variety: $(echo "$VARIETY_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
             ;;
         "random")
             WALLPAPER=$(find "$3" -name '*.*g' | shuf -n1)
-            variety --set="$WALLPAPER"
-            notify-send -u low "Variety Mode" "Random from $(basename $3)\n$WALLPAPER" --icon=${ICON}
+            [[ -n $WALLPAPER ]] || return 1
+            variety --set="$WALLPAPER" || return 1
+            notify-send -a "i3 Wallpaper" -u low 'Wallpaper changed' "Random from $(basename "$3")"$'\n'"$WALLPAPER" --icon="$ICON"
             ;;
         "select")
             WALLPAPER=$(find "$3" -name '*.*g' | rofi -config "$ROFI_SELECTOR_CONFIG" -dmenu -i -p "$(basename $3)")
-            variety --set="$WALLPAPER"
-            notify-send -u low "Variety Mode" "Select from $(basename $3)\n$WALLPAPER" --icon=${ICON}
+            [[ -n $WALLPAPER ]] || return 0
+            variety --set="$WALLPAPER" || return 1
+            notify-send -a "i3 Wallpaper" -u low 'Wallpaper changed' "Selected from $(basename "$3")"$'\n'"$WALLPAPER" --icon="$ICON"
             ;;
         # Variety-ONLY
         "previous")
             variety --previous
-            notify-send -u low "Variety Mode" "Previous Wallpaper (VARIETY)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Previous Wallpaper (VARIETY)" --icon=${ICON}
             ;;
         "next")
             variety --next
-            notify-send -u low "Variety Mode" "Next Wallpaper (VARIETY)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Next Wallpaper (VARIETY)" --icon=${ICON}
             ;;
         "pause")
             variety --pause
-            notify-send -u low "Variety Mode" "Pause Changing Wallpaper (VARIETY)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Pause Changing Wallpaper (VARIETY)" --icon=${ICON}
             ;;
         "resume")
             variety --resume
-            notify-send -u low "Variety Mode" "Resume Changing Wallpaper (VARIETY)" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Resume Changing Wallpaper (VARIETY)" --icon=${ICON}
             ;;
         "quit")
             variety --quit
-            notify-send -u low "Variety Mode" "Quit Variety" --icon=${ICON}
+            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Quit Variety" --icon=${ICON}
             ;;
         *)
             show_wrong_usage_message

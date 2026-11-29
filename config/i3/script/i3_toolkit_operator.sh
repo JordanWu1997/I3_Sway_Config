@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 
 ICON="$HOME/.config/i3/share/64x64/wrench.png"
+MIC_ICON="$HOME/.config/i3/share/64x64/microphone.png"
+CAPTURE_ICON="$HOME/.config/i3/share/64x64/picture.png"
+COLOR_ICON="$HOME/.config/i3/share/64x64/paint_palette.png"
+PROCESS_ICON="$HOME/.config/i3/share/64x64/window.png"
+POWER_ICON="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
 
 toolkit_notice() {
-    notify-send -u low "Toolkit Mode" "$1" --icon="$ICON"
+    notify-send -a 'i3 Toolkit' -u low "${2:-Toolkit}" "$1" --icon="${3:-$ICON}"
 }
 
 require_tool() {
@@ -36,11 +41,11 @@ read_screenshot() {
     elif command -v espeak-ng >/dev/null 2>&1; then
         reader=espeak-ng
     else
-        toolkit_notice 'Install espeak or espeak-ng to read screenshots'
+        toolkit_notice 'Install espeak or espeak-ng to read selected text aloud' 'Screenshot reader' "$CAPTURE_ICON"
         return 1
     fi
 
-    workdir=$(toolkit_workdir) || { toolkit_notice 'Could not create a temporary directory'; return 1; }
+    workdir=$(toolkit_workdir) || { toolkit_notice 'Could not create a temporary directory' 'Screenshot reader' "$CAPTURE_ICON"; return 1; }
     image=$workdir/region.png
     if ! flameshot gui --raw > "$image" || [[ ! -s $image ]]; then
         rm -rf -- "$workdir"
@@ -49,11 +54,11 @@ read_screenshot() {
     captured=$(tesseract -l eng+chi_tra "$image" stdout 2>/dev/null)
     rm -rf -- "$workdir"
     if [[ -z ${captured//[[:space:]]/} ]]; then
-        toolkit_notice 'No readable text found in the selected region'
+        toolkit_notice 'No readable text found in the selected area' 'Screenshot reader' "$CAPTURE_ICON"
         return 1
     fi
     voice=${I3_READER_VOICE:-en}
-    toolkit_notice 'Reading selected text aloud'
+    toolkit_notice 'Reading selected text aloud' 'Screenshot reader' "$CAPTURE_ICON"
     printf '%s\n' "$captured" | "$reader" -v "$voice" -s "${I3_READER_SPEED:-165}" --stdin
 }
 
@@ -72,7 +77,7 @@ dictation_ready() {
         target=$(xdotool getactivewindow 2>/dev/null) || target=
         [[ $target =~ ^[0-9]+$ ]] && printf '%s\n' "$target" > "$state_dir/target_window"
     fi
-    toolkit_notice 'Hold Space to speak, then release to copy. The result notification offers Paste into this app.'
+    toolkit_notice 'Hold Space to speak, then release to copy. Use the Paste action on the result to insert it into the previous app.' 'Dictation' "$MIC_ICON"
 }
 
 dictation_recorder_alive() {
@@ -90,9 +95,9 @@ dictation_notify() {
     local id=
     [[ -r $DICTATION_DIR/notice_id ]] && read -r id < "$DICTATION_DIR/notice_id"
     if [[ $id =~ ^[0-9]+$ ]]; then
-        notify-send -r "$id" -u normal -t "$1" "${3:-Dictation}" "$2" --icon="$ICON"
+        notify-send -a 'i3 Toolkit' -r "$id" -u normal -t "$1" "${3:-Dictation}" "$2" --icon="$MIC_ICON"
     else
-        notify-send -u normal -t "$1" "${3:-Dictation}" "$2" --icon="$ICON"
+        notify-send -a 'i3 Toolkit' -u normal -t "$1" "${3:-Dictation}" "$2" --icon="$MIC_ICON"
     fi
 }
 
@@ -111,12 +116,12 @@ dictation_offer_paste() {
     local transcript=$1 target=$2 id=$3 choice
     local -a replace=()
     [[ $id =~ ^[0-9]+$ ]] && replace=(-r "$id")
-    choice=$(notify-send "${replace[@]}" -u normal -t 30000 \
-        -A paste='Paste into original app' \
-        'Dictation · copied to clipboard' "$transcript" --icon="$ICON") || return 0
+    choice=$(notify-send -a 'i3 Toolkit' "${replace[@]}" -u normal -t 30000 \
+        -A paste='Paste into previous app' \
+        'Dictation · copied to clipboard' "$transcript" --icon="$MIC_ICON") || return 0
     if [[ $choice == paste ]]; then
         if ! dictation_paste_text "$target" "$transcript"; then
-            toolkit_notice 'Could not paste dictation into the original app; text is still on the clipboard'
+            toolkit_notice 'Could not paste into the previous app. The text is still on the clipboard.' 'Dictation' "$MIC_ICON"
         fi
     fi
 }
@@ -135,7 +140,7 @@ resolve_whisper_backend() {
         DICTATION_BACKEND=python
         return 0
     fi
-    toolkit_notice "Local Whisper is not ready. Install whisper-cli and set I3_WHISPER_MODEL_PATH to a multilingual ggml model, or install OpenAI Whisper and cache its $model model."
+    toolkit_notice "Local speech recognition is not ready. Install whisper-cli and set I3_WHISPER_MODEL_PATH to a multilingual model, or install OpenAI Whisper and cache its $model model." 'Dictation' "$MIC_ICON"
     return 1
 }
 
@@ -184,14 +189,14 @@ dictation_start() {
     pid=$!
     if [[ ! -r /proc/$pid/stat ]]; then
         rm -rf -- "$state_dir"
-        toolkit_notice 'Microphone recording failed; check the default input device'
+        toolkit_notice 'Microphone recording failed; check the default input device' 'Dictation' "$MIC_ICON"
         return 1
     fi
     IFS= read -r stat < "/proc/$pid/stat"
     read -r -a fields <<< "${stat##*) }"
     printf '%s %s\n' "$pid" "${fields[19]}" > "$state_dir/recorder"
-    notify-send -p -u low -t 60000 'Dictation' 'Listening… release Space to copy.' \
-        --icon="$ICON" > "$state_dir/notice_id" || true
+    notify-send -a 'i3 Toolkit' -p -u low -t 60000 'Dictation · listening' 'Release Space to transcribe and copy.' \
+        --icon="$MIC_ICON" > "$state_dir/notice_id" || true
     : > "$state_dir/ready"
 }
 
@@ -259,7 +264,7 @@ dictation_finish() {
         if [[ $target =~ ^[0-9]+$ ]]; then
             dictation_offer_paste "$transcript" "$target" "$notice_id"
         else
-            notify-send -u normal -t 30000 'Dictation · copied to clipboard' "$transcript" --icon="$ICON"
+            notify-send -a 'i3 Toolkit' -u normal -t 30000 'Dictation · copied to clipboard' "$transcript" --icon="$MIC_ICON"
         fi
     else
         dictation_notify 5000 'Could not copy transcript to clipboard'
@@ -299,23 +304,25 @@ show_help_message () {
 }
 
 kill_process() {
-    local selected pid choice signal
+    local selected pid choice signal process_name
     selected=$(ps -u "$USER" -o pid=,lstart=,cmd= --sort=pid |
         rofi -dmenu -i -no-custom -p "Select your process [$USER]" \
             -config "$HOME/.config/rofi/config_singlecol.rasi") || return 0
     read -r pid _ <<< "$selected"
     [[ $pid =~ ^[0-9]+$ ]] || return 0
+    process_name=$(ps -p "$pid" -o comm= 2>/dev/null) || process_name=process
     choice=$(printf 'Cancel\nStop normally (SIGTERM)\nForce kill (SIGKILL)\n' |
-        rofi -dmenu -no-custom -selected-row 0 -p "Stop PID $pid?") || return 0
+        rofi -dmenu -no-custom -selected-row 0 -p "Stop $process_name (PID $pid)?" \
+            -mesg 'Normal stop lets the app clean up; force kill ends it immediately') || return 0
     case $choice in
         'Stop normally (SIGTERM)') signal=TERM ;;
         'Force kill (SIGKILL)') signal=KILL ;;
         *) return 0 ;;
     esac
     if kill -s "$signal" "$pid"; then
-        toolkit_notice "Sent SIG$signal to PID $pid"
+        toolkit_notice "Sent SIG$signal to $process_name (PID $pid)" 'Process manager' "$PROCESS_ICON"
     else
-        toolkit_notice "Could not send SIG$signal to PID $pid"
+        toolkit_notice "Could not stop $process_name (PID $pid)" 'Process manager' "$PROCESS_ICON"
         return 1
     fi
 }
@@ -323,24 +330,24 @@ kill_process() {
 test_audio_io() (
     local workdir audio
     require_tool arecord && require_tool aplay || return 1
-    workdir=$(toolkit_workdir) || { toolkit_notice 'Could not create a temporary directory'; return 1; }
+    workdir=$(toolkit_workdir) || { toolkit_notice 'Could not create a temporary directory' 'Microphone test' "$MIC_ICON"; return 1; }
     trap 'rm -rf -- "$workdir"' EXIT
     audio=$workdir/default_test.wav
-    toolkit_notice 'Recording from the default microphone for 5 seconds…'
+    toolkit_notice 'Recording from the default microphone for 5 seconds…' 'Microphone test' "$MIC_ICON"
     if ! arecord -D default -f cd -d 5 -q "$audio"; then
-        toolkit_notice 'Recording failed; check the default microphone'
+        toolkit_notice 'Recording failed; check the default microphone' 'Microphone test' "$MIC_ICON"
         return 1
     fi
     if [[ ! -s $audio ]]; then
-        toolkit_notice 'Recording produced no audio file'
+        toolkit_notice 'Recording produced no audio file' 'Microphone test' "$MIC_ICON"
         return 1
     fi
     if (( $(stat -c%s -- "$audio") < 1000 )); then
-        toolkit_notice 'The recording was unusually small; check the microphone'
+        toolkit_notice 'The recording was unusually small; check the microphone' 'Microphone test' "$MIC_ICON"
     fi
-    toolkit_notice 'Playing the recording through the default output…'
+    toolkit_notice 'Playing the recording through the default output…' 'Microphone test' "$MIC_ICON"
     if ! aplay -D default -q "$audio"; then
-        toolkit_notice 'Playback failed; check the default output'
+        toolkit_notice 'Playback failed; check the default output' 'Microphone test' "$MIC_ICON"
         return 1
     fi
 )
@@ -348,23 +355,28 @@ test_audio_io() (
 toolkit_operation () {
     case $1 in
         'kill_window')
-            notify-send -t 1500 -u low "Toolkit Mode" "Click Window to kill" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -t 1500 -u low 'Force close app' 'Click an app window to terminate it.' --icon="$PROCESS_ICON"
             xkill
             ;;
         'pickup_color')
-            notify-send -t 1500 -u low "Toolkit Mode" "Select Color on Screen" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -t 1500 -u low 'Color picker' 'Click a color on screen; its code will be copied to the clipboard.' --icon="$COLOR_ICON"
             # Pickup color (requires xcolor, and xclip or xsel)
             #COLOR=$(xcolor --format 'HEX' -S 3)
             # Pickup color (requires gpick and xclip or xsel)
-            COLOR=$(gpick --single --no-start --output)
-            echo "${COLOR}" | xsel -i
-            notify-send -u low "Toolkit Mode" "Pickup Color: ${COLOR}" --icon="${ICON}"
+            COLOR=$(gpick --single --no-start --output) || return 0
+            [[ -n $COLOR ]] || return 0
+            printf '%s' "$COLOR" | copy_clipboard || return 1
+            notify-send -a 'i3 Toolkit' -u low 'Color picker' "Copied to clipboard: $COLOR" --icon="$COLOR_ICON"
             ;;
         'get_screenshot_text')
             # Source: https://new.reddit.com/r/archlinux/comments/1bwq3au/what_is_your_linux_customization_that_makes_you/
             CONTEXT=$(flameshot gui --raw | tesseract -l eng+chi_tra stdin stdout)
-            echo "${CONTEXT}" | xclip -in -selection clipboard
-            notify-send -u low "Toolkit Mode" "${CONTEXT}" --icon="${ICON}"
+            if [[ -z ${CONTEXT//[[:space:]]/} ]]; then
+                notify-send -a 'i3 Toolkit' -u low 'Screen text' 'No readable text found; the clipboard was left unchanged.' --icon="$CAPTURE_ICON"
+                return 0
+            fi
+            printf '%s' "$CONTEXT" | copy_clipboard || return 1
+            notify-send -a 'i3 Toolkit' -u low 'Screen text · copied to clipboard' "$CONTEXT" --icon="$CAPTURE_ICON"
             ;;
         'read_screenshot')
             read_screenshot
@@ -385,31 +397,40 @@ toolkit_operation () {
             CONTEXT=$(flameshot gui --raw | convert - -bordercolor white -border 20x20 PNG:- | zbarimg --quiet --raw - 2>/dev/null)
 
             if [ -n "${CONTEXT}" ]; then
-                echo -n "${CONTEXT}" | xclip -in -selection clipboard
-                notify-send -u low "Toolkit Mode" "Decoded: ${CONTEXT}" --icon="${ICON}"
+                printf '%s' "$CONTEXT" | copy_clipboard || return 1
+                notify-send -a 'i3 Toolkit' -u low 'QR code · copied to clipboard' "$CONTEXT" --icon="$CAPTURE_ICON"
             else
-                notify-send -u low "Toolkit Mode" "No QR or barcode detected." --icon="${ICON}"
+                notify-send -a 'i3 Toolkit' -u low 'QR code' 'No QR code or barcode found; the clipboard was left unchanged.' --icon="$CAPTURE_ICON"
             fi
             ;;
         'collect_all_instances')
-            INSTANCE=$(wmctrl -l -x | rofi -dmenu -p 'Collect all' | cut -d' ' -f4 | cut -d. -f1)
-            [[ -n "${INSTANCE}" ]] && $I3_SCRIPT/i3_collect_all_instances.py ${INSTANCE}
+            INSTANCE=$(wmctrl -l -x | rofi -dmenu -i -no-custom -p 'Bring all app windows here' | awk '{print $3}' | cut -d. -f1)
+            [[ -n $INSTANCE ]] && "$I3_SCRIPT/i3_collect_all_instances.py" "$INSTANCE"
             ;;
         'enable_caffeine'|'disable_screensaver')
             xset s off; xset -dpms; xset s noblank
-            notify-send -u low "Toolkit Mode" "Caffeine On (Disable X Screensaver)" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -u low 'Stay awake' 'On · automatic screen blanking and idle lock are disabled' --icon="$POWER_ICON"
             ;;
         'disable_caffeine'|'enable_screensaver')
             # Screen saver at 590 s: xss-lock runs i3_idle_dim.sh (dim + warning), then
             # locks 10 s later at the cycle. Screen off (DPMS) at 610 s, after the lock.
             xset s 590 10 dpms 610 610 610; xset s blank
-            notify-send -u low "Toolkit Mode" "Caffeine Off (Enable X Screensaver)" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -u low 'Stay awake' 'Off · automatic screen blanking and idle lock are restored' --icon="$POWER_ICON"
             ;;
         'toggle_oneko')
-            if $(killall oneko); then
-                notify-send -u low "Toolkit Mode" "Oneko is killed" --icon="${ICON}"
+            if pgrep -u "$USER" -x oneko >/dev/null; then
+                killall oneko || return 1
+                notify-send -a 'i3 Toolkit' -u low 'Desktop pet' 'Oneko stopped' --icon="$ICON"
             else
-                oneko -fg black -bg white -neko -speed 50
+                require_tool oneko || return 1
+                oneko -fg black -bg white -neko -speed 50 >/dev/null 2>&1 &
+                sleep 0.1
+                if pgrep -u "$USER" -x oneko >/dev/null; then
+                    notify-send -a 'i3 Toolkit' -u low 'Desktop pet' 'Oneko started' --icon="$ICON"
+                else
+                    toolkit_notice 'Oneko could not start' 'Desktop pet' "$ICON"
+                    return 1
+                fi
             fi
             ;;
         'reload_parcellite')
@@ -419,7 +440,7 @@ toolkit_operation () {
             fi
             # Send stderr to null to prevent "Error converting selection from UTF8_STRING" log spamming
             i3-msg -- exec --no-startup-id 'parcellite 2> /dev/null'
-            notify-send -u low "Toolkit Mode" "Parcellite is reloaded" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -u low 'Clipboard manager' 'Restart requested for Parcellite' --icon="$ICON"
             ;;
         'reload_ibus_daemon')
             IBUS_PID=$(pgrep -l 'ibus-daemon' | cut -d' ' -f1)
@@ -427,14 +448,14 @@ toolkit_operation () {
                 kill ${IBUS_PID}
             fi
             i3-msg -- exec --no-startup-id 'ibus-daemon -r -d -x 2'
-            notify-send -u low "Toolkit Mode" "ibus-daemon is reloaded" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -u low 'Input method' 'Restart requested for IBus' --icon="$HOME/.config/i3/share/64x64/language.png"
             ;;
         'reload_gestures')
             i3-msg -- exec --no-startup-id 'libinput-gestures-setup restart'
-            notify-send -u low "Toolkit Mode" "libinput-gestures is reloaded" --icon="${ICON}"
+            notify-send -a 'i3 Toolkit' -u low 'Touchpad gestures' 'Restart requested for libinput-gestures' --icon="$ICON"
             ;;
         'show_brave_browser')
-            WINDOW_ID=$(wmctrl -l | grep ' - Brave$' | rofi -dmenu -p 'Brave-browser' | cut -d' ' -f1)
+            WINDOW_ID=$(wmctrl -l | grep ' - Brave$' | rofi -dmenu -p 'Switch to Brave window' | cut -d' ' -f1)
             [[ -n ${WINDOW_ID} ]] && i3-msg "[id="${WINDOW_ID}"] focus" && $I3_SCRIPT/i3_cursor_operator.sh move_cursor_inside_window
             ;;
         'kill_process')
@@ -447,7 +468,7 @@ toolkit_operation () {
             # Using xclip -selection clipboard to get the standard "Copy" buffer
             TEXT=$(xclip -o -selection clipboard)
             if [ -z "$TEXT" ]; then
-                notify-send "Translation Error" "Clipboard is empty." --icon="$HOME/.config/i3/share/64x64/language.png"
+                notify-send -a 'i3 Toolkit' 'Translation' 'Clipboard is empty.' --icon="$HOME/.config/i3/share/64x64/language.png"
                 exit 1
             fi
             # trans -id returns the language code (e.g., en, zh-CN, zh-TW)
@@ -456,8 +477,12 @@ toolkit_operation () {
             [[ ${LANG_ID} == en* ]] && TARGET="zh-TW" || TARGET="en"
             # -b (brief) mode provides only the translated text
             RESULT=$(trans -b ":${TARGET}" "${TEXT}")
-            notify-send "Toolkit Mode" "Translation (${LANG_ID} -> ${TARGET})\n${RESULT}" --icon ${ICON}
-            echo "${RESULT}" | xclip -in -selection clipboard
+            if [[ -z ${RESULT//[[:space:]]/} ]]; then
+                notify-send -a 'i3 Toolkit' 'Translation' 'No translation returned; the clipboard was left unchanged.' --icon="$HOME/.config/i3/share/64x64/language.png"
+                return 1
+            fi
+            printf '%s' "$RESULT" | copy_clipboard || return 1
+            notify-send -a 'i3 Toolkit' 'Translation · copied to clipboard' "${LANG_ID:-auto} → ${TARGET}"$'\n'"${RESULT}" --icon="$HOME/.config/i3/share/64x64/language.png"
             ;;
         *)
             show_wrong_usage_message

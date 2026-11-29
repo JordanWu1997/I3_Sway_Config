@@ -39,7 +39,7 @@ gap_operation () {
             exit
     esac
     # Send notification
-    notify-send -u low "i3 Gap Operator" "Default gap_option is set to $1" --icon=${ICON}
+    notify-send -a "i3 Appearance" -u low "i3 Gap Operator" "Default gap_option is set to $1" --icon=${ICON}
     # Reload
     i3-msg reload
 }

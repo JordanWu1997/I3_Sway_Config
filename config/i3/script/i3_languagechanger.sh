@@ -41,5 +41,5 @@ while true; do
 done
 
 # Cycle to next engine
-notify-send -u low "IBus Input Method" "Switch to ${NEXT_ENGINE}" --icon="${ICON}"
+notify-send -a "Input method" -u low "IBus Input Method" "Switch to ${NEXT_ENGINE}" --icon="${ICON}"
 ibus engine "${NEXT_ENGINE}"

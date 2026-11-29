@@ -369,7 +369,7 @@ show_keybinding_menu() {
 
 notify() {
     command -v notify-send >/dev/null 2>&1 &&
-        notify-send -t "${2:-1000}" "Rofi Omnisearch" "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
+        notify-send -a 'i3 Omnisearch' -t "${2:-1000}" 'Search' "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
 }
 
 global_cancel() {
@@ -1868,8 +1868,8 @@ record_header_size = 28
 
 def notify(message):
     try:
-        subprocess.run(["notify-send", "-i", os.path.expanduser("~/.config/i3/share/64x64/list.png"),
-                        "Rofi Omnisearch", message],
+        subprocess.run(["notify-send", "-a", "i3 Omnisearch", "-i", os.path.expanduser("~/.config/i3/share/64x64/list.png"),
+                        "Clipboard history", message],
                        stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
     except FileNotFoundError:

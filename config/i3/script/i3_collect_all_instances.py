@@ -1,8 +1,10 @@
 #!/usr/bin/python3
 # -*- coding:utf-8 -*-
 
-import os
+import json
+import subprocess
 import sys
+from pathlib import Path
 
 import i3ipc
 
@@ -27,17 +29,25 @@ def move_all_instances_to_focused_workspace(target_instance: str,
     # Get focused_workspace
     focused_workspace = i3.get_tree().find_focused().workspace().name
 
-    # Move collected instance window
+    # Move collected instance windows
+    moved = 0
     for window in windows:
-        if target_instance in window.window_instance:
+        if target_instance == window.window_instance:
             i3.command(
-                f'[con_id="{window.id}"] move container to workspace {focused_workspace}'
+                f'[con_id="{window.id}"] move container to workspace {json.dumps(focused_workspace, ensure_ascii=False)}'
             )
+            moved += 1
 
     # Notification
     if verbose:
-        os.system(
-            f'notify-send -u low "I3-IPC" "All *{target_instance}* instance windows are moved to workspace {focused_workspace}" --icon="$HOME/.config/i3/share/64x64/window.png"'
+        message = (
+            f"Moved {moved} {target_instance} window(s) to workspace {focused_workspace}"
+            if moved else f"No open {target_instance} windows were found"
+        )
+        subprocess.run(
+            ["notify-send", "-a", "i3 Toolkit", "-u", "low", "Window organizer", message,
+             f"--icon={Path.home() / '.config/i3/share/64x64/window.png'}"],
+            check=False,
         )
 
 

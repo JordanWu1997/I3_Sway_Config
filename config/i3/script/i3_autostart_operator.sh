@@ -69,7 +69,7 @@ build_autostart_dir () {
 
 autostart_operation () {
     if ! command -v dex >/dev/null; then
-        notify-send -u normal "Autostart" "dex is not installed, XDG autostart entries were not started"
+        notify-send -a "i3 Session" -u normal "Autostart" "dex is not installed, XDG autostart entries were not started"
         exit 1
     fi
     local dir="${XDG_RUNTIME_DIR:-/tmp/$USER}/i3-autostart"

@@ -32,7 +32,7 @@ default_config () {
         return
     fi
     ln -sfn "$PICOM_DIR/picom_transparency.conf" "$PICOM_DIR/picom.conf"
-    notify-send -u normal -i "$ICON" "Picom" \
+    notify-send -a "i3 Compositor" -u normal -i "$ICON" "Picom" \
         "picom.conf was missing; set the default to transparency. Change it with Super+Shift+C, p, s" || true
     echo "$PICOM_DIR/picom_transparency.conf"
 }
@@ -57,7 +57,7 @@ start_picom () {
     i3-msg -- exec --no-startup-id "picom --config '$config' --daemon" >/dev/null
     sleep 1
     if ! pgrep -u "$USER" -x picom >/dev/null; then
-        notify-send -u critical -i "$ICON" "Picom failed to start" \
+        notify-send -a "i3 Compositor" -u critical -i "$ICON" "Picom failed to start" \
             "Run in a terminal to see why: picom --config $config" || true
         return 1
     fi

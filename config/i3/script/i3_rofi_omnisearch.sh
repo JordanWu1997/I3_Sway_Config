@@ -32,7 +32,6 @@ ROFI_BACK_BINDING=(-kb-move-word-back 'Control+Left' -kb-custom-6 'Alt+b')
 TERMINAL="${TERMINAL:-kitty}"
 DOCUMENT_DIR="$HOME/Documents"
 HISTORY="$HOME/.config/BraveSoftware/Brave-Browser/Default/History"
-BOOKMARK="$HOME/.config/BraveSoftware/Brave-Browser/Default/Bookmarks"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rofi-omnisearch"
 LAST_DIR_FILE="$CACHE_DIR/last_dir"
 LAST_GREP_QUERY_FILE="$CACHE_DIR/last_grep_query"
@@ -370,6 +369,51 @@ show_keybinding_menu() {
 notify() {
     command -v notify-send >/dev/null 2>&1 &&
         notify-send -a 'i3 Omnisearch' -t "${2:-1000}" 'Search' "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
+}
+
+brave_bookmark_files() {
+    local root file
+    local -a roots=()
+    if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
+        [[ -f $I3_BRAVE_BOOKMARKS_FILE ]] && printf '%s\n' "$I3_BRAVE_BOOKMARKS_FILE"
+        return
+    fi
+    if [[ -n ${I3_BRAVE_USER_DATA_DIR:-} ]]; then
+        roots=("$I3_BRAVE_USER_DATA_DIR")
+    else
+        roots=(
+            "${XDG_CONFIG_HOME:-$HOME/.config}/BraveSoftware/Brave-Browser"
+            "$HOME/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
+            "$HOME/snap/brave/current/.config/BraveSoftware/Brave-Browser"
+            "$HOME/snap/brave/common/.config/BraveSoftware/Brave-Browser"
+        )
+    fi
+    for root in "${roots[@]}"; do
+        [[ -d $root ]] || continue
+        for file in "$root"/Default/Bookmarks "$root"/Profile\ */Bookmarks; do
+            [[ -f $file ]] && printf '%s\n' "$file"
+        done
+    done
+}
+
+focus_target_visible() {
+    local field=$1 target=$2
+    i3-msg -t get_tree 2>/dev/null |
+        jq -e --arg field "$field" --argjson target "$target" '
+            def focused_within:
+                .focused == true or any(((.nodes // []) + (.floating_nodes // []))[]; focused_within);
+            any(recurse(.nodes[]?, .floating_nodes[]?);
+                .[$field] == $target and focused_within)
+        ' >/dev/null
+}
+
+wait_for_focus() {
+    local attempt
+    for ((attempt = 0; attempt < 6; attempt++)); do
+        focus_target_visible "$1" "$2" && return 0
+        sleep 0.05
+    done
+    return 1
 }
 
 global_cancel() {
@@ -1778,27 +1822,42 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Bookmarks*)
-        [[ -f "$BOOKMARK" ]] || {
-            notify "Brave bookmarks file not found"
+    *Brave\ bookmarks*)
+        mapfile -t BOOKMARK_FILES < <(brave_bookmark_files)
+        ((${#BOOKMARK_FILES[@]})) || {
+            if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
+                notify "Brave bookmarks file not found: $I3_BRAVE_BOOKMARKS_FILE" 6000
+            elif [[ -n ${I3_BRAVE_USER_DATA_DIR:-} ]]; then
+                notify "No Brave bookmarks found in: $I3_BRAVE_USER_DATA_DIR" 6000
+            else
+                notify 'No Brave bookmarks found; set I3_BRAVE_BOOKMARKS_FILE for a custom path' 6000
+            fi
             BACK_TO_SEARCH=yes
             continue
         }
 
         BMARK_DATA=$(
-            jq -r '
-                .. | objects | select(.url != null) |
-                "\(.url)\t\((.name // "Untitled") | gsub("[\\n\\r\\t]"; " "))"
-            ' "$BOOKMARK"
+            for bookmark_file in "${BOOKMARK_FILES[@]}"; do
+                profile=${bookmark_file%/Bookmarks}
+                profile=${profile##*/}
+                jq -r --arg profile "$profile" '
+                    .. | objects | select(.url | type == "string") |
+                    "\($profile)\t\(.url | gsub("[\\n\\r\\t]"; " "))\t\((.name // "Untitled") | gsub("[\\n\\r\\t]"; " "))"
+                ' "$bookmark_file"
+            done
         )
 
         [[ -n "$BMARK_DATA" ]] || { notify "🚫 No bookmarks found."; BACK_TO_SEARCH=yes; continue; }
 
         BMARK_ROWS=()
         BMARK_URLS=()
-        while IFS=$'\t' read -r URL TITLE; do
+        while IFS=$'\t' read -r PROFILE URL TITLE; do
             [[ -n "$URL" ]] || continue
-            BMARK_ROWS+=("${TITLE:-Untitled} │ $URL")
+            if ((${#BOOKMARK_FILES[@]} > 1)); then
+                BMARK_ROWS+=("[$PROFILE] ${TITLE:-Untitled} │ $URL")
+            else
+                BMARK_ROWS+=("${TITLE:-Untitled} │ $URL")
+            fi
             BMARK_URLS+=("$URL")
         done <<< "$BMARK_DATA"
 
@@ -2043,7 +2102,11 @@ PY
             BACK_TO_SEARCH=yes
             continue
         }
-        wmctrl -i -a "$(printf '0x%x' "${WINDOW_IDS[WINDOW_INDEX]}")"
+        if ! wmctrl -i -a "$(printf '0x%x' "${WINDOW_IDS[WINDOW_INDEX]}")" >/dev/null 2>&1 ||
+            ! wait_for_focus window "${WINDOW_IDS[WINDOW_INDEX]}"; then
+            notify "Could not switch to ${WINDOW_ROWS[WINDOW_INDEX]}. The window may have closed." 5000
+            BACK_TO_SEARCH=yes
+        fi
         ;;
 
     *Workspaces*)
@@ -2088,7 +2151,12 @@ PY
             BACK_TO_SEARCH=yes
             continue
         }
-        i3-msg "[con_id=${MARK_IDS[MARK_INDEX]}] focus" >/dev/null
+        if ! i3-msg "[con_id=${MARK_IDS[MARK_INDEX]}] focus" >/dev/null 2>&1 ||
+            ! wait_for_focus id "${MARK_IDS[MARK_INDEX]}"; then
+            MARK_NAME=${MARK_ROWS[MARK_INDEX]%%$'\t'*}
+            notify "Could not jump to mark $MARK_NAME. Its window may have closed." 5000
+            BACK_TO_SEARCH=yes
+        fi
         ;;
 
     *Keybindings*)

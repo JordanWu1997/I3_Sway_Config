@@ -1083,7 +1083,7 @@ show_search_results() (
         rofi_args=(-multi-select -no-custom -async-pre-read 0 -format "f"$'\t'"$format"
             -kb-row-left 'Control+h' -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
             -kb-custom-4 'Alt+h' -kb-custom-5 'Alt+i' "${ROFI_BACK_BINDING[@]}"
-            -mesg "$progress$(search_scope_label) · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
+            -mesg "$progress$(search_scope_label) · Shift+Enter: mark multiple · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
         [[ -n $last_selection ]] && rofi_args+=(-select "$last_selection")
         [[ -n $last_filter ]] && rofi_args+=(-filter "$last_filter")
 
@@ -1262,6 +1262,10 @@ if [[ ${1:-} == --keybindings ]]; then
     shift
     show_keybinding_menu
     rm -f -- "$NAV_BACK_FILE"
+fi
+
+if [[ ${1:-} == --stop-processes ]]; then
+    exec "$(dirname -- "$SCRIPT_PATH")/i3_process_picker.sh" all
 fi
 
 if (( $# > 0 )); then
@@ -1575,7 +1579,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"s"
                 -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -1727,7 +1731,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
@@ -1803,7 +1807,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -2099,7 +2103,8 @@ PY
                 grep -E '^Host ' ~/.ssh/config 2>/dev/null |
                 awk '{print $2}' |
                 grep -v '[*?!]' |
-                rofi_menu "SSH to" -multi-select -no-custom
+                rofi_menu "SSH to" -multi-select -no-custom \
+                    -mesg 'Shift+Enter: mark multiple · Enter: choose hosts · Esc: Search'
             ) || break
             [[ -n "$SELECTED" ]] || break
             ACTION=$(select_action ssh) || {
@@ -2117,37 +2122,9 @@ PY
         global_back_requested && BACK_TO_SEARCH=yes
         ;;
 
-    *Kill*)
-        SELECTED_PIDS=''
-        while true; do
-            SELECTED_PIDS=$(
-                ps axww --no-headers -o pid,cmd |
-                rofi_menu "Kill process" -multi-select -no-custom |
-                awk '{print $1}'
-            ) || break
-            [[ -n "$SELECTED_PIDS" ]] || break
-            COUNT=$(printf '%s\n' "$SELECTED_PIDS" | grep -c .)
-            SIGNAL=$(
-                printf '%s\n' "Cancel" "Stop normally (SIGTERM)" "Force stop (SIGKILL)" |
-                rofi_menu "Stop $COUNT process(es)?" -auto-select -no-custom \
-                    -mesg 'Normal stop lets apps clean up; force stop ends them immediately'
-            ) || {
-                global_back_requested && break
-                continue
-            }
-            case "$SIGNAL" in
-                'Stop normally (SIGTERM)')
-                    printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -TERM
-                    break
-                    ;;
-                'Force stop (SIGKILL)')
-                    printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -KILL
-                    break
-                    ;;
-            esac
-        done
-        [[ -z "$SELECTED_PIDS" ]] && BACK_TO_SEARCH=yes
-        global_back_requested && BACK_TO_SEARCH=yes
+    *Stop\ processes*)
+        "$(dirname -- "$SCRIPT_PATH")/i3_process_picker.sh" all
+        BACK_TO_SEARCH=yes
         ;;
 esac
 if [[ $BACK_TO_SEARCH == yes ]] || global_back_requested; then

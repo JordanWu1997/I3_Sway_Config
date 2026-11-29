@@ -387,7 +387,7 @@ pdf_show_results() {
             } | rofi_menu 'PDF results (scanning)' "${rofi_args[@]}" \
                 -kb-custom-1 'Alt+r' \
                 -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}" \
-                -mesg "$progress · Enter: open · Alt+P: pages · Alt+A: actions · Alt+R: refresh · Esc: back (scan continues) · Alt+B: Search") || rofi_status=$?
+                -mesg "$progress · Shift+Enter: mark multiple · Enter: open · Alt+P: pages · Alt+A: actions · Alt+R: refresh · Esc: back (scan continues) · Alt+B: Search") || rofi_status=$?
         else
             [[ -f "$display" ]] || { notify 'PDF search ended without results'; break; }
             [[ -s "$display" ]] || {
@@ -399,7 +399,7 @@ pdf_show_results() {
             selected=$(set +o pipefail; awk -F '\t' 'index($2, "PDF ") == 1' "$display" |
                 rofi_menu 'PDF results' "${rofi_args[@]}" \
                     -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}" \
-                    -mesg "$progress · Enter: open · Alt+P: pages · Alt+A: actions · Esc: back · Alt+B: Search") || rofi_status=$?
+                    -mesg "$progress · Shift+Enter: mark multiple · Enter: open · Alt+P: pages · Alt+A: actions · Esc: back · Alt+B: Search") || rofi_status=$?
         fi
         [[ $rofi_status == 15 ]] && return 42
         [[ "$rofi_status" == 0 || "$rofi_status" == 10 || "$rofi_status" == 11 || "$rofi_status" == 12 ]] || break

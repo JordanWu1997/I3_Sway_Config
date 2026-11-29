@@ -1094,7 +1094,7 @@ show_search_results() (
         rofi_args=(-multi-select -no-custom -async-pre-read 0 -format "f"$'\t'"$format"
             -kb-row-left 'Control+h' -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
             -kb-custom-4 'Alt+h' -kb-custom-5 'Alt+i' "${ROFI_BACK_BINDING[@]}"
-            -mesg "$progress$(search_scope_label) · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
+            -mesg "$progress$(search_scope_label) · Shift+Enter: mark multiple · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
         [[ -n $last_selection ]] && rofi_args+=(-select "$last_selection")
         [[ -n $last_filter ]] && rofi_args+=(-filter "$last_filter")
 
@@ -1590,7 +1590,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"s"
                 -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -1744,7 +1744,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
@@ -1822,7 +1822,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -2109,7 +2109,8 @@ PY
                 grep -E '^Host ' ~/.ssh/config 2>/dev/null |
                 awk '{print $2}' |
                 grep -v '[*?!]' |
-                rofi_menu "SSH to" -multi-select -no-custom
+                rofi_menu "SSH to" -multi-select -no-custom \
+                    -mesg 'Shift+Enter: mark multiple · Enter: choose hosts · Esc: Search'
             ) || break
             [[ -n "$SELECTED" ]] || break
             ACTION=$(select_action ssh) || {
@@ -2132,7 +2133,8 @@ PY
         while true; do
             SELECTED_PIDS=$(
                 ps axww --no-headers -o pid,cmd |
-                rofi_menu "Kill process" -multi-select -no-custom |
+                rofi_menu "Kill process" -multi-select -no-custom \
+                    -mesg 'Shift+Enter: mark multiple · Enter: continue · Esc: Search' |
                 awk '{print $1}'
             ) || break
             [[ -n "$SELECTED_PIDS" ]] || break

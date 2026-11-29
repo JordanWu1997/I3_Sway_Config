@@ -25,7 +25,7 @@ show_help_message () {
     echo ""
     echo "OPERATIONS"
     echo "  [rename]: rename current workspace"
-    echo "  [kill_current]: kill current workspace"
+    echo "  [kill_current]: confirm, save, and close windows in current workspace"
     echo "  [goto]: goto selected workspace"
     echo "  [goto_with_input]: goto input workspace"
     echo "  [bring]: bring selected workspace to current output display and focus it"
@@ -35,7 +35,7 @@ show_help_message () {
     echo "  [move_container_to_output]: move current window and focus to input output"
     echo "  [move_workspace_and_focus]: move workspace and focus to output display"
     echo "  [swap]: swap current workspace with selected workspace"
-    echo "  [kill]: kill selected workspace"
+    echo "  [kill]: confirm, save, and close windows in selected workspace"
     echo "  [save]: save layout in selected workspace"
     echo "  [restore]: restore layout in selected workspace"
     echo "  [swap_with_input]: swap current workspace with input name"
@@ -78,7 +78,27 @@ workspace_rofi () {
     return "$rofi_status"
 }
 
+confirm_workspace_close () {
+    local workspace=$1 choice
+    choice=$(printf '%s\n' 'Cancel' 'Save layout and close all windows' |
+        workspace_rofi -dmenu -no-custom -selected-row 0 \
+            -p "Close windows in $workspace?" \
+            -mesg 'All windows in this workspace will close; the saved layout can be restored') || return 1
+    [[ $choice == 'Save layout and close all windows' ]]
+}
+
+save_and_close_focused_workspace () {
+    if ! i3-resurrect save; then
+        notify-send -a 'i3 Workspace' -u critical 'Workspace not closed' \
+            'Could not save the workspace layout' \
+            --icon="$HOME/.config/i3/share/64x64/notification.png"
+        return 1
+    fi
+    i3-msg [workspace='__focused__'] kill
+}
+
 workspace_operation () {
+    local original_ws
     case $1 in
         # For current workspace
         "rename_current")
@@ -86,8 +106,9 @@ workspace_operation () {
             [[ -n $WS ]] && i3-msg "rename workspace to \"$WS\""
             ;;
         "kill_current")
-            i3-resurrect save
-            i3-msg [workspace='__focused__'] kill
+            WS=$(i3-msg -t get_workspaces | jq -er '.[] | select(.focused) | .name') || return 1
+            confirm_workspace_close "$WS" || return 0
+            save_and_close_focused_workspace
             ;;
         "save_current")
             i3-resurrect save
@@ -154,13 +175,20 @@ workspace_operation () {
             fi
             ;;
         "kill")
-            WS=$(workspace_rofi -dmenu -i -config ${ROFI_SELECTOR_CONFIG} -input ${WS_NAME_LIST} -p "Kill WS")
-            if [[ ! -z ${WS} ]]; then
-                i3-msg "workspace \"$WS\""
-                i3-resurrect save
-                i3-msg [workspace='__focused__'] kill
-                i3-msg workspace back_and_forth
+            WS=$(i3-msg -t get_workspaces | jq -r '.[].name' |
+                workspace_rofi -dmenu -i -no-custom -config "$ROFI_SELECTOR_CONFIG" \
+                    -p "Close workspace") || return 0
+            [[ -n $WS ]] || return 0
+            confirm_workspace_close "$WS" || return 0
+            original_ws=$(i3-msg -t get_workspaces | jq -er '.[] | select(.focused) | .name') || return 1
+            if [[ $WS != "$original_ws" ]]; then
+                i3-msg "workspace \"$WS\"" >/dev/null || return 1
             fi
+            if ! save_and_close_focused_workspace; then
+                [[ $WS == "$original_ws" ]] || i3-msg "workspace \"$original_ws\"" >/dev/null
+                return 1
+            fi
+            [[ $WS == "$original_ws" ]] || i3-msg "workspace \"$original_ws\"" >/dev/null
             ;;
         "save")
             WS=$(workspace_rofi -dmenu -i -config ${ROFI_SELECTOR_CONFIG} -input ${WS_NAME_LIST} -p "Save WS")

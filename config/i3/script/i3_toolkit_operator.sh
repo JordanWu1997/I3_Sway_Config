@@ -61,7 +61,7 @@ dictation_ready() {
         target=$(xdotool getactivewindow 2>/dev/null) || target=
         [[ $target =~ ^[0-9]+$ ]] && printf '%s\n' "$target" > "$state_dir/target_window"
     fi
-    toolkit_notice 'Hold Space to copy speech with a Paste action, or Shift+Space to type into this app. Release to transcribe.'
+    toolkit_notice 'Hold Space to speak, then release to copy. The result notification offers Paste into this app.'
 }
 
 dictation_recorder_alive() {
@@ -83,15 +83,6 @@ dictation_notify() {
     else
         notify-send -u normal -t "$1" "${3:-Dictation}" "$2" --icon="$ICON"
     fi
-}
-
-dictation_type_text() {
-    local target=$1 transcript=$2
-    [[ $target =~ ^[0-9]+$ ]] && command -v xdotool >/dev/null 2>&1 &&
-        xdotool getwindowname "$target" >/dev/null 2>&1 || return 1
-    i3-msg 'mode "default"' >/dev/null &&
-        xdotool windowactivate --sync "$target" &&
-        printf '%s' "$transcript" | xdotool type --clearmodifiers --delay 1 --file -
 }
 
 dictation_paste_text() {
@@ -153,9 +144,8 @@ transcribe_dictation() {
 }
 
 dictation_start() {
-    local result=${1:-type} state_dir pid stat target
+    local state_dir pid stat target
     local -a fields
-    [[ $result == type || $result == copy ]] || return 1
     require_tool parec && require_tool timeout || return 1
     resolve_whisper_backend || return 1
     state_dir=$(dictation_state_dir)
@@ -176,7 +166,6 @@ dictation_start() {
         [[ $target =~ ^[0-9]+$ ]] && printf '%s\n' "$target" > "$state_dir/target_window"
     fi
     mkdir -- "$state_dir/starting" 2>/dev/null || return 0  # Ignore key auto-repeat.
-    printf '%s\n' "$result" > "$state_dir/result_action"
     # A 60-second cap prevents an orphaned recording if i3 misses KeyRelease.
     timeout --signal=TERM --kill-after=2s 60s \
         parec --device=@DEFAULT_SOURCE@ --format=s16le --rate=16000 --channels=1 --raw \
@@ -190,13 +179,13 @@ dictation_start() {
     IFS= read -r stat < "/proc/$pid/stat"
     read -r -a fields <<< "${stat##*) }"
     printf '%s %s\n' "$pid" "${fields[19]}" > "$state_dir/recorder"
-    notify-send -p -u low -t 60000 'Dictation' "Listening… release Space to ${result}." \
+    notify-send -p -u low -t 60000 'Dictation' 'Listening… release Space to copy.' \
         --icon="$ICON" > "$state_dir/notice_id" || true
     : > "$state_dir/ready"
 }
 
 dictation_finish() {
-    local action=$1 state_dir pid tick audio raw_audio raw_text transcript result target notice_id=
+    local action=$1 state_dir pid tick audio raw_audio raw_text transcript target notice_id=
     local attempt
     state_dir=$(dictation_state_dir)
     for attempt in {1..40}; do
@@ -250,30 +239,20 @@ dictation_finish() {
     [[ -s $raw_text ]] || { dictation_notify 5000 'No speech was recognized'; return 1; }
     transcript=$(cat -- "$raw_text")
     [[ -n ${transcript//[[:space:]]/} ]] || { dictation_notify 5000 'No speech was recognized'; return 1; }
-    read -r result < "$state_dir/result_action"
-    if [[ $result == copy ]]; then
-        if command -v xclip >/dev/null 2>&1 && printf '%s' "$transcript" | xclip -selection clipboard -in; then
-            read -r target < "$state_dir/target_window" 2>/dev/null || target=
-            [[ -r $state_dir/notice_id ]] && read -r notice_id < "$state_dir/notice_id"
-            # Release the recording state while the notification waits for an action.
-            trap - EXIT
-            rm -rf -- "$state_dir"
-            if [[ $target =~ ^[0-9]+$ ]]; then
-                dictation_offer_paste "$transcript" "$target" "$notice_id"
-            else
-                notify-send -u normal -t 30000 'Dictation · copied to clipboard' "$transcript" --icon="$ICON"
-            fi
+    if command -v xclip >/dev/null 2>&1 && printf '%s' "$transcript" | xclip -selection clipboard -in; then
+        read -r target < "$state_dir/target_window" 2>/dev/null || target=
+        [[ -r $state_dir/notice_id ]] && read -r notice_id < "$state_dir/notice_id"
+        # Release the recording state while the notification waits for an action.
+        trap - EXIT
+        rm -rf -- "$state_dir"
+        if [[ $target =~ ^[0-9]+$ ]]; then
+            dictation_offer_paste "$transcript" "$target" "$notice_id"
         else
-            dictation_notify 5000 'Could not copy transcript to clipboard'
-            return 1
+            notify-send -u normal -t 30000 'Dictation · copied to clipboard' "$transcript" --icon="$ICON"
         fi
     else
-        read -r target < "$state_dir/target_window" 2>/dev/null || target=
-        if ! dictation_type_text "$target" "$transcript"; then
-            dictation_notify 5000 'Could not type transcript into the original app'
-            return 1
-        fi
-        dictation_notify 30000 "$transcript" 'Dictation · typed into app'
+        dictation_notify 5000 'Could not copy transcript to clipboard'
+        return 1
     fi
 }
 
@@ -296,22 +275,64 @@ show_help_message () {
     echo "  [get_screenshot_text]: screenshot, apply OCR to it and copy context to clipboard"
     echo "  [read_screenshot]: select a region, OCR it, and read it aloud with espeak"
     echo "  [get_screenshot_qr]: screenshot, decode QR Code on it and copy context to clipboard"
-    echo "  [dictation_ready/dictation_start/dictation_stop/dictation_cancel]: hold Space to copy with a Paste action, or Shift+Space to type dictated text"
+    echo "  [dictation_ready/dictation_start/dictation_stop/dictation_cancel]: hold Space to dictate, release to copy and show a Paste action"
     echo "  [collect_all_instances]: collect all window instances"
     echo "  [toggle_oneko]: toggle oneko on/off"
     echo "  [reload_parcellite]: reload parcellite (clipboard manager)"
     echo "  [reload_ibus_daemon]: reload ibus daemon (input method manager)"
     echo "  [reload_gestures]: reload libinput-gestures daemon (trackpad gesture)"
     echo "  [show_brave_browser]: show brave=browser windows"
-    echo "  [kill_process]: kill selected PID (use kill -9 command)"
+    echo "  [kill_process]: select a process, then choose Stop normally or Force kill"
     echo "  [test_audio_IO]: test audio IO by recording and playing (alsa: arecord and aplay)"
     echo "  [translate_clip]: translate item in current clipboard (trans: tranlate; xclip or xsel: clipboard)"
 }
 
-# Function to convert lstart to formatted time
-format_start_time() {
-    date -d "$1 $2 $3 $4" +"%m-%d %H:%M:%S"
+kill_process() {
+    local selected pid choice signal
+    selected=$(ps -u "$USER" -o pid=,lstart=,cmd= --sort=pid |
+        rofi -dmenu -i -no-custom -p "Select your process [$USER]" \
+            -config "$HOME/.config/rofi/config_singlecol.rasi") || return 0
+    read -r pid _ <<< "$selected"
+    [[ $pid =~ ^[0-9]+$ ]] || return 0
+    choice=$(printf 'Cancel\nStop normally (SIGTERM)\nForce kill (SIGKILL)\n' |
+        rofi -dmenu -no-custom -selected-row 0 -p "Stop PID $pid?") || return 0
+    case $choice in
+        'Stop normally (SIGTERM)') signal=TERM ;;
+        'Force kill (SIGKILL)') signal=KILL ;;
+        *) return 0 ;;
+    esac
+    if kill -s "$signal" "$pid"; then
+        toolkit_notice "Sent SIG$signal to PID $pid"
+    else
+        toolkit_notice "Could not send SIG$signal to PID $pid"
+        return 1
+    fi
 }
+
+test_audio_io() (
+    local workdir audio
+    require_tool arecord && require_tool aplay || return 1
+    workdir=$(toolkit_workdir) || { toolkit_notice 'Could not create a temporary directory'; return 1; }
+    trap 'rm -rf -- "$workdir"' EXIT
+    audio=$workdir/default_test.wav
+    toolkit_notice 'Recording from the default microphone for 5 seconds…'
+    if ! arecord -D default -f cd -d 5 -q "$audio"; then
+        toolkit_notice 'Recording failed; check the default microphone'
+        return 1
+    fi
+    if [[ ! -s $audio ]]; then
+        toolkit_notice 'Recording produced no audio file'
+        return 1
+    fi
+    if (( $(stat -c%s -- "$audio") < 1000 )); then
+        toolkit_notice 'The recording was unusually small; check the microphone'
+    fi
+    toolkit_notice 'Playing the recording through the default output…'
+    if ! aplay -D default -q "$audio"; then
+        toolkit_notice 'Playback failed; check the default output'
+        return 1
+    fi
+)
 
 toolkit_operation () {
     case $1 in
@@ -341,7 +362,7 @@ toolkit_operation () {
             dictation_ready
             ;;
         'dictation_start')
-            dictation_start "${2:-type}"
+            dictation_start
             ;;
         'dictation_stop')
             dictation_finish stop
@@ -406,50 +427,10 @@ toolkit_operation () {
             [[ -n ${WINDOW_ID} ]] && i3-msg "[id="${WINDOW_ID}"] focus" && $I3_SCRIPT/i3_cursor_operator.sh move_cursor_inside_window
             ;;
         'kill_process')
-            # Only show processes for the current user
-            ps -u "$USER" -o pid,lstart,cmd --sort=pid --no-headers | \
-                while read -r PID DAY MONTH DATE TIME YEAR CMD; do
-                    START=$(format_start_time "$DAY" "$MONTH" "$DATE" "$TIME" "$YEAR")
-                    printf "%5s  %s  %s\n" "$PID" "$START" "$CMD"
-                done | rofi -dmenu -i -p "Select your process to kill [${USER}]" \
-                    -config "$HOME/.config/rofi/config_singlecol.rasi" | {
-                read -r PID _
-                # Early stop
-                [ -z "$PID" ] && exit 0
-                # Confirmation
-                CONFIRM=$(echo -e "No\nYes" | rofi -dmenu -p "Kill PID $PID?")
-                if [[ "$CONFIRM" == "Yes" ]]; then
-                    kill -9 "$PID" && \
-                        notify-send "Toolkit Mode" "Killed PID $PID" --icon ${ICON} || \
-                        notify-send "Toolkit Mode" "Failed to kill PID $PID" --icon ${ICON}
-                fi
-            }
+            kill_process
             ;;
         'test_audio_IO')
-            TEMP_FILE="default_test.wav"; DURATION=5
-            notify-send "Toolkit Mode" "Recording from DEFAULT input for $DURATION secs..." --icon ${ICON}
-            # -f cd: 16 bit, 44100Hz, Stereo
-            # -d: duration in seconds
-            # -q: quiet mode (cleans up output)
-            arecord -D default -f cd -d $DURATION -q $TEMP_FILE
-            if [ $? -ne 0 ]; then
-                notify-send "Toolkit Mode" "ERROR: Failed to record. Is your default input busy?" --icon ${ICON}
-                exit 1
-            fi
-            # 2. Check if file is silent (Volume Meter Check)
-            # We use 'sox' if available, or just check file size
-            FILE_SIZE=$(stat -c%s "$TEMP_FILE")
-            if [ "$FILE_SIZE" -lt 1000 ]; then
-                notify-send "Toolkit Mode" "WARNING: The recorded file is unusually small. Check connections." --icon ${ICON}
-            fi
-            # 3. Test Playback
-            notify-send "Toolkit Mode" "Playing back to DEFAULT output..." --icon ${ICON}
-            aplay -D default -q $TEMP_FILE
-            if [ $? -ne 0 ]; then
-                notify-send "Toolkit Mode" "ERROR: Playback failed. Check if default output is muted." --icon ${ICON}
-            fi
-            # Cleanup
-            rm -f $TEMP_FILE
+            test_audio_io
             ;;
         'translate_clip')
             # Using xclip -selection clipboard to get the standard "Copy" buffer

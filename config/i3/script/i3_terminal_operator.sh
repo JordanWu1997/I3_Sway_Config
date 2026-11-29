@@ -49,17 +49,17 @@ terminal_operation () {
             fi
             # Check if input is vaild executable file
             if [[ ! $(command -v "$NEW_TERMINAL") ]]; then
-                notify-send -a "i3 Terminal" -u low "i3 Terminal Operator" "Your input ${NEW_TERMINAL} is not an executable file" --icon="${ICON}"
+                notify-send -a 'i3 Terminal' -u normal 'Terminal not found' "${NEW_TERMINAL} is not an executable command" --icon="$ICON"
                 return
             fi
             # Set new terminal as default
             COL=$(grep -n -m 1 -w '^set $terminal' "${I3_CONFIG}" 2> /dev/null | cut -d: -f1)
             echo $COL
-            sed -i "$COL s/.*/set \$terminal $NEW_TERMINAL/" "${I3_CONFIG}"
+            sed -i "$COL s/.*/set \$terminal $NEW_TERMINAL/" "${I3_CONFIG}" || return 1
             # Reload configuration
-            i3-msg reload
+            i3-msg reload >/dev/null || return 1
             # Notification
-            notify-send -a "i3 Terminal" -u low "i3 Terminal Operator" "Default terminal is set to $NEW_TERMINAL" --icon="${ICON}"
+            notify-send -a 'i3 Terminal' -u low 'Default terminal changed' "$NEW_TERMINAL" --icon="$ICON"
             ;;
         "attach_to_tmux_session")
             attach_to_tmux_session $2 $3

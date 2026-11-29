@@ -32,15 +32,15 @@ replace_all_wal_color_files () {
     # Replace Files
     for file in ${FILE_NAME_LIST[@]}; do
         echo "${THEME_TEMPLATE_DIR}/$1/${file}"
-        command cp "${THEME_TEMPLATE_DIR}/$1/${file}" ${WAL_DIR}/
+        command cp "${THEME_TEMPLATE_DIR}/$1/${file}" "${WAL_DIR}/" || return 1
     done
 }
 
 reload_after_replacement () {
     # Reload Xresources
-    xrdb -load ~/.Xresources
+    xrdb -load ~/.Xresources || return 1
     # Reload i3
-    i3-msg reload
+    i3-msg reload >/dev/null || return 1
 }
 
 # Main
@@ -49,13 +49,19 @@ if [ -z $1 ]; then
     if [[ -z ${THEME} ]]; then
         exit
     fi
-    replace_all_wal_color_files ${THEME}
-    reload_after_replacement
-    notify-send -a "i3 Theme" -u low "Template Theme" "Theme ${THEME} is applied" --icon="${ICON}"
+    if replace_all_wal_color_files "$THEME" && reload_after_replacement; then
+        notify-send -a 'i3 Theme' -u low 'Theme applied' "$THEME" --icon="$ICON"
+    else
+        notify-send -a 'i3 Theme' -u critical 'Theme change failed' "$THEME" --icon="$ICON"
+        exit 1
+    fi
 else
     if verify_input_template $1; then
-        replace_all_wal_color_files $1
-        reload_after_replacement
-        notify-send -a "i3 Theme" -u low "Template Theme" "Theme $1 is applied" --icon="${ICON}"
+        if replace_all_wal_color_files "$1" && reload_after_replacement; then
+            notify-send -a 'i3 Theme' -u low 'Theme applied' "$1" --icon="$ICON"
+        else
+            notify-send -a 'i3 Theme' -u critical 'Theme change failed' "$1" --icon="$ICON"
+            exit 1
+        fi
     fi
 fi

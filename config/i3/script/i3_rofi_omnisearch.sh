@@ -1313,7 +1313,7 @@ top-space, bottom-space { expand: true; }
 '
 )
 
-[[ -n "$MODE" ]] || { notify "Omnisearch closed"; exit 0; }
+[[ -n "$MODE" ]] || exit 0
 
 # ============================================================
 # Modes
@@ -1344,7 +1344,7 @@ case "$MODE" in
             EXPR=$(echo "" | rofi_menu "Calculate (Enter to evaluate)" -filter "$EXPR")
 
             # Exit if user presses Escape or submits an empty string
-            [[ $? -ne 0 || -z "$EXPR" ]] && { notify "Calculator closed"; break; }
+            [[ $? -ne 0 || -z "$EXPR" ]] && break
 
             # Pass input as data and allow only arithmetic and math functions.
             RESULT=$(python3 - "$EXPR" <<'PY'
@@ -1694,8 +1694,6 @@ PY
             continue
         }
 
-        notify "Loading browser history..."
-
         HISTORY_COPY=$(mktemp)
         trap 'rm -f "$HISTORY_COPY"' EXIT
         cp "$HISTORY" "$HISTORY_COPY"
@@ -1782,8 +1780,6 @@ PY
             BACK_TO_SEARCH=yes
             continue
         }
-
-        notify "Loading bookmarks..."
 
         BMARK_DATA=$(
             jq -r '

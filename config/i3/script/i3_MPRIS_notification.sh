@@ -22,19 +22,22 @@ MPRIS_notification () {
     case $1 in
         "playing")
             PLAYING=$(playerctl metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
-            notify-send -a "Media" -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
+            notify-send -a 'Media' -u low 'Now playing' "${PLAYING:-No media is playing}" --icon="$ICON"
             ;;
         "playing_all")
             PLAYING=$(playerctl metadata -a --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}\n")
-            notify-send -a "Media" -u low "MPRIS: All Playing" "$PLAYING" --icon=${ICON}
+            notify-send -a 'Media' -u low 'All playing media' "${PLAYING:-No media is playing}" --icon="$ICON"
             ;;
         "player_all")
-            notify-send -a "Media" -u low "MPRIS: Active Players" "$(playerctl --list-all)" --icon=${ICON}
+            PLAYING=$(playerctl --list-all)
+            notify-send -a 'Media' -u low 'Media players' "${PLAYING:-No active media players}" --icon="$ICON"
             ;;
         "read_playing")
             PLAYING=$(playerctl metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
-            notify-send -a "Media" -u low "MPRIS: Playing" "$PLAYING" --icon=${ICON}
-            espeak -v zh+f3 "$(playerctl metadata --format 'Now playing: {{ title }}')"
+            notify-send -a 'Media' -u low 'Now playing' "${PLAYING:-No media is playing}" --icon="$ICON"
+            if [[ -n $PLAYING ]]; then
+                espeak -v zh+f3 "$(playerctl metadata --format 'Now playing: {{ title }}')"
+            fi
             ;;
         *)
             show_wrong_usage_message

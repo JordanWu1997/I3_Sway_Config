@@ -51,18 +51,21 @@ feh_operation () {
     FEH_WALLPAPER=$(awk -F\' 'NR==2 {print $2}' $HOME/.fehbg | xargs)
     case $2 in
         "set_default")
-            initialization
+            initialization || return 1
             if [[  "$FEH_WALLPAPER" != "$DEFAULT_WALLPAPER" ]]; then
-                rm -f "$DEFAULT_WALLPAPER"
-                cp "$FEH_WALLPAPER" "$DEFAULT_WALLPAPER"
-                notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Save current as default" --icon=${ICON}
+                cp "$FEH_WALLPAPER" "$DEFAULT_WALLPAPER" || return 1
+                notify-send -a 'i3 Wallpaper' -u low 'Default wallpaper' 'Current wallpaper saved as default' --icon="$ICON"
             else
-                notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Already saved as default wallpaper" --icon=${ICON}
+                notify-send -a 'i3 Wallpaper' -u low 'Default wallpaper' 'Current wallpaper is already the default' --icon="$ICON"
             fi
             ;;
         "save_current")
-            cp "$FEH_WALLPAPER" "$WALLPAPERF"
-            notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Save current to favorite" --icon=${ICON}
+            if [[ -z ${WALLPAPERF:-} || ! -d $WALLPAPERF ]]; then
+                notify-send -a 'i3 Wallpaper' -u normal 'Could not save favorite' 'The favorites folder is unavailable; check your wallpaper folder settings' --icon="$ICON"
+                return 1
+            fi
+            cp "$FEH_WALLPAPER" "$WALLPAPERF" || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Favorite saved' "$(basename -- "$FEH_WALLPAPER")" --icon="$ICON"
             ;;
         "show_current")
             notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Current feh: $(echo "$FEH_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
@@ -83,8 +86,8 @@ feh_operation () {
             ;;
         # Feh-ONLY
         "restore_default")
-            feh --bg-fill "$DEFAULT_WALLPAPER"
-            notify-send -a "i3 Wallpaper" -u low "Wallpaper Mode" "Restore wallpaper to default" --icon=${ICON}
+            feh --bg-fill "$DEFAULT_WALLPAPER" || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper changed' 'Restored the default wallpaper' --icon="$ICON"
             ;;
         *)
             show_wrong_usage_message
@@ -99,18 +102,17 @@ variety_operation () {
     VARIETY_WALLPAPER="$(cat $VARIETY_INFO)"
     case $2 in
         "set_default")
-            initialization
+            initialization || return 1
             if [[ "$VARIETY_WALLPAPER" != "$DEFAULT_WALLPAPER" ]]; then
-                rm -f "$DEFAULT_WALLPAPER"
-                cp "$VARIETY_WALLPAPER" "$DEFAULT_WALLPAPER"
-                notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Save current as default wallpaper (VARIETY)" --icon=${ICON}
+                cp "$VARIETY_WALLPAPER" "$DEFAULT_WALLPAPER" || return 1
+                notify-send -a 'i3 Wallpaper' -u low 'Default wallpaper' 'Current Variety wallpaper saved as default' --icon="$ICON"
             else
-                notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Already saved as default wallpaper" --icon=${ICON}
+                notify-send -a 'i3 Wallpaper' -u low 'Default wallpaper' 'Current wallpaper is already the default' --icon="$ICON"
             fi
             ;;
         "save_current")
-            variety --favorite
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Save to Favorite (VARIETY)" --icon=${ICON}
+            variety --favorite || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Favorite saved' 'Current Variety wallpaper added to favorites' --icon="$ICON"
             ;;
         "show_current")
             notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Current variety: $(echo "$VARIETY_WALLPAPER" | rev | cut -d\/ -f1 | rev)" --icon=${ICON}
@@ -129,24 +131,24 @@ variety_operation () {
             ;;
         # Variety-ONLY
         "previous")
-            variety --previous
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Previous Wallpaper (VARIETY)" --icon=${ICON}
+            variety --previous || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper changed' 'Previous Variety wallpaper' --icon="$ICON"
             ;;
         "next")
-            variety --next
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Next Wallpaper (VARIETY)" --icon=${ICON}
+            variety --next || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper changed' 'Next Variety wallpaper' --icon="$ICON"
             ;;
         "pause")
-            variety --pause
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Pause Changing Wallpaper (VARIETY)" --icon=${ICON}
+            variety --pause || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper rotation' 'Paused' --icon="$ICON"
             ;;
         "resume")
-            variety --resume
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Resume Changing Wallpaper (VARIETY)" --icon=${ICON}
+            variety --resume || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper rotation' 'Resumed' --icon="$ICON"
             ;;
         "quit")
-            variety --quit
-            notify-send -a "i3 Wallpaper" -u low "Variety Mode" "Quit Variety" --icon=${ICON}
+            variety --quit || return 1
+            notify-send -a 'i3 Wallpaper' -u low 'Wallpaper rotation' 'Variety stopped' --icon="$ICON"
             ;;
         *)
             show_wrong_usage_message

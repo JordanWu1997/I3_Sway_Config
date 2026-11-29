@@ -23,24 +23,31 @@ show_help_message () {
 }
 
 border_operation () {
+    local description
     case $1 in
         "show_both_edge")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders none/" $BORDER_CONFIG
+            description='Borders shown on all edges'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders none/" "$BORDER_CONFIG" || return 1
             ;;
         "hide_both_edge")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders both/" $BORDER_CONFIG
+            description='Borders hidden on all edges'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders both/" "$BORDER_CONFIG" || return 1
             ;;
         "hide_vertical_edge")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders vertical/" $BORDER_CONFIG
+            description='Vertical edge borders hidden'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders vertical/" "$BORDER_CONFIG" || return 1
             ;;
         "hide_horizontal_edge")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders horizontal/" $BORDER_CONFIG
+            description='Horizontal edge borders hidden'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders horizontal/" "$BORDER_CONFIG" || return 1
             ;;
         "hide_both_edge_if_only_one")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders smart/" $BORDER_CONFIG
+            description='Borders hidden when only one window is visible'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders smart/" "$BORDER_CONFIG" || return 1
             ;;
         "hide_both_edge_if_no_outer_gaps")
-            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders smart_no_gaps/" $BORDER_CONFIG
+            description='Borders hidden when there are no outer gaps'
+            sed -i "$COL_EDGE_BORDER s/.*/hide_edge_borders smart_no_gaps/" "$BORDER_CONFIG" || return 1
             ;;
         *)
             show_wrong_usage_message
@@ -48,10 +55,8 @@ border_operation () {
             show_help_message
             exit
     esac
-    # Send notification
-    notify-send -a "i3 Appearance" -u low "i3 Border Operator" "Default border_option is set to $1" --icon=${ICON}
-    # Reload
-    i3-msg reload
+    i3-msg reload >/dev/null || return 1
+    notify-send -a 'i3 Appearance' -u low 'Window borders' "$description" --icon="$ICON"
 }
 
 # Main

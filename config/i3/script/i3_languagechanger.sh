@@ -41,5 +41,9 @@ while true; do
 done
 
 # Cycle to next engine
-notify-send -a "Input method" -u low "IBus Input Method" "Switch to ${NEXT_ENGINE}" --icon="${ICON}"
-ibus engine "${NEXT_ENGINE}"
+if ibus engine "${NEXT_ENGINE}"; then
+    notify-send -a 'Input method' -u low 'Keyboard input changed' "$NEXT_ENGINE" --icon="$ICON"
+else
+    notify-send -a 'Input method' -u normal 'Could not switch input method' "$NEXT_ENGINE" --icon="$ICON"
+    exit 1
+fi

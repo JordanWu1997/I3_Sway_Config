@@ -93,30 +93,32 @@ move_cursor_inside_window () {
 cursor_operation () {
     case $1 in
         "enable_unclutter")
-            notify-send -a "i3 Mouse" -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is enabled" --icon=${ICON}
+            notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Starting' --icon="$ICON"
             unclutter --timeout ${TIMEOUT} ${UNCLUTTER_OPTION}
             ;;
         "disable_unclutter")
-            notify-send -a "i3 Mouse" -u low "Mouse Mode" "Cursor auto-hiding (unclutter) is disabled" --icon=${ICON}
+            notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Stopping' --icon="$ICON"
             killall unclutter
             ;;
         "set_unclutter_as_default")
-            sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}"
-            notify-send -a "i3 Mouse" -u "low" "Mouse Mode" "Set cursor auto-hiding (unclutter) as default" --icon=${ICON}
+            sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Enabled at startup' --icon="$ICON"
             ;;
         "set_no_unclutter_as_default")
-            sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}"
-            notify-send -a "i3 Mouse" -u "low" "Mouse Mode" "Set no cursor auto-hiding (unclutter) as default" --icon=${ICON}
+            sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Disabled at startup' --icon="$ICON"
             ;;
         "enable_focus_follows_mouse")
-            sed -i "${COL_FOCUS} s/.*/focus_follows_mouse yes/" ${WINDOW_CONFIG}
-            sed -i "${COL_WARP} s/.*/mouse_warping output/" ${WINDOW_CONFIG}
-            i3-msg reload
+            sed -i "${COL_FOCUS} s/.*/focus_follows_mouse yes/" "$WINDOW_CONFIG" || return 1
+            sed -i "${COL_WARP} s/.*/mouse_warping output/" "$WINDOW_CONFIG" || return 1
+            i3-msg reload >/dev/null || return 1
+            notify-send -a 'i3 Mouse' -u low 'Focus follows mouse' 'On' --icon="$ICON"
             ;;
         "disable_focus_follows_mouse")
-            sed -i "${COL_FOCUS} s/.*/focus_follows_mouse no/" ${WINDOW_CONFIG}
-            sed -i "${COL_WARP} s/.*/mouse_warping none/" ${WINDOW_CONFIG}
-            i3-msg reload
+            sed -i "${COL_FOCUS} s/.*/focus_follows_mouse no/" "$WINDOW_CONFIG" || return 1
+            sed -i "${COL_WARP} s/.*/mouse_warping none/" "$WINDOW_CONFIG" || return 1
+            i3-msg reload >/dev/null || return 1
+            notify-send -a 'i3 Mouse' -u low 'Focus follows mouse' 'Off' --icon="$ICON"
             ;;
         "enable_mouse_follows_focus")
             for CONFIG in "${BINDKEY_CONFIG}" "${CUSTOM_CONFIG}" "${MODE_CONFIG}"; do

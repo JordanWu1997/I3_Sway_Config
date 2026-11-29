@@ -69,7 +69,7 @@ build_autostart_dir () {
 
 autostart_operation () {
     if ! command -v dex >/dev/null; then
-        notify-send -a "i3 Session" -u normal "Autostart" "dex is not installed, XDG autostart entries were not started"
+        notify-send -a 'i3 Session' -u normal -i "$HOME/.config/i3/share/64x64/notification.png" 'Startup apps unavailable' 'Install dex to launch apps marked to start with your desktop session'
         exit 1
     fi
     local dir="${XDG_RUNTIME_DIR:-/tmp/$USER}/i3-autostart"

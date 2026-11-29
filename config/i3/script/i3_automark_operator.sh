@@ -122,16 +122,16 @@ automark_operation () {
     ICON="$HOME/.config/i3/share/64x64/abc.png"
     case $1 in
         "enable")
-            notify-send -a "i3 Automark" -u "low" "i3 Automark" "i3 automark is enabled" --icon="${ICON}"
+            notify-send -a 'i3 Automark' -u low 'Window marks' 'Starting automatic marks' --icon="$ICON"
             python3 $I3_SCRIPT/i3_automark_daemon.py
             ;;
         "disable")
-            notify-send -a "i3 Automark" -u "low" "i3 Automark" "i3 automark is disabled" --icon="${ICON}"
+            notify-send -a 'i3 Automark' -u low 'Window marks' 'Stopping automatic marks' --icon="$ICON"
             ps -aux | grep "python3 ${I3_SCRIPT}/i3_automark_daemon.py" | grep -v 'grep' | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             ;;
         "reload")
-            notify-send -a "i3 Automark" -u "low" "i3 Automark" "Reload i3 automark" --icon="${ICON}"
+            notify-send -a 'i3 Automark' -u low 'Window marks' 'Restarting automatic marks' --icon="$ICON"
             ps -aux | grep "python3 $I3_SCRIPT/i3_automark_daemon.py" | grep -v 'grep' | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
             python3 $I3_SCRIPT/i3_automark_daemon.py

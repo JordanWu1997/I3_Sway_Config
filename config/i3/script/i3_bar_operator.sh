@@ -134,9 +134,9 @@ bar_operation () {
             ;;
         "bar_reload")
             if restart_session_i3bar; then
-                notify-send -a "i3 Bar" -u low "Bar Mode" "i3bar restart requested" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
+                notify-send -a 'i3 Bar' -u low 'Status bar' 'Restart requested' --icon="$HOME/.config/i3/share/64x64/reload.png" || true
             else
-                notify-send -a "i3 Bar" -u critical "Bar Mode" "Could not request i3bar restart" --icon="$HOME/.config/i3/share/64x64/reload.png" || true
+                notify-send -a 'i3 Bar' -u critical 'Status bar' 'Could not request a restart' --icon="$HOME/.config/i3/share/64x64/reload.png" || true
                 return 1
             fi
             ;;

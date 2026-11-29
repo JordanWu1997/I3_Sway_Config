@@ -22,15 +22,19 @@ show_help_message () {
 }
 
 gap_operation () {
+    local description
     case $1 in
         "smart_gaps_on")
-            sed -i "$COL_SMART_GAP s/.*/smart_gaps on/" $GAP_CONFIG
+            description='Outer gaps hidden when only one window is visible'
+            sed -i "$COL_SMART_GAP s/.*/smart_gaps on/" "$GAP_CONFIG" || return 1
             ;;
         "smart_gaps_inverse_outer")
-            sed -i "$COL_SMART_GAP s/.*/smart_gaps inverse_outer/" $GAP_CONFIG
+            description='Outer gaps shown only when one window is visible'
+            sed -i "$COL_SMART_GAP s/.*/smart_gaps inverse_outer/" "$GAP_CONFIG" || return 1
             ;;
         "smart_gaps_off")
-            sed -i "$COL_SMART_GAP s/.*/\#smart_gaps on/" $GAP_CONFIG
+            description='Automatic outer gap changes disabled'
+            sed -i "$COL_SMART_GAP s/.*/\#smart_gaps on/" "$GAP_CONFIG" || return 1
             ;;
         *)
             show_wrong_usage_message
@@ -38,10 +42,8 @@ gap_operation () {
             show_help_message
             exit
     esac
-    # Send notification
-    notify-send -a "i3 Appearance" -u low "i3 Gap Operator" "Default gap_option is set to $1" --icon=${ICON}
-    # Reload
-    i3-msg reload
+    i3-msg reload >/dev/null || return 1
+    notify-send -a 'i3 Appearance' -u low 'Window gaps' "$description" --icon="$ICON"
 }
 
 # Main

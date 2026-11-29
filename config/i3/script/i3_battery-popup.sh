@@ -156,12 +156,16 @@ play_sound(){
 }
 
 show_message(){
+    local notified=0
     play_sound &
-    if [[ -n $USE_NOTIFY_SEND ]] && which notify-send; then
-        show_notify "$1"
-    elif [[ -z $DONT_USE_WISH ]] && which wish; then
+    if [[ -n $USE_NOTIFY_SEND ]] && command -v notify-send >/dev/null 2>&1; then
+        show_notify "$1" && notified=1
+    fi
+    if [[ -n $DONT_USE_WISH ]]; then
+        show_nagbar "$1"
+    elif (( ! notified )) && command -v wish >/dev/null 2>&1; then
         show_popup "$1"
-    else
+    elif (( ! notified )); then
         show_nagbar "$1"
     fi
 } >&2
@@ -201,7 +205,7 @@ main (){
 
             if [[ $PERC -lt $LIMIT ]]; then
                 debug "showing warning"
-                show_message "${MESSAGE}"
+                show_message "${MESSAGE} (${PERC}% remaining)"
 
                 if [[ -z $POPUP_CLICKED ]]; then
                     # first click; set limit lower

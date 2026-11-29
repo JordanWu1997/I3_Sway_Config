@@ -29,9 +29,9 @@ spotifyd_operation () {
     case $1 in
         "status")
             if [[ -n $(pgrep -f ^spotifyd) ]]; then
-                notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is active" --icon=${ICON}
+                notify-send -a "Spotifyd" 'Service status' 'Running' --icon="$ICON"
             else
-                notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is not active" --icon=${ICON}
+                notify-send -a "Spotifyd" 'Service status' 'Stopped' --icon="$ICON"
             fi
             ;;
         "playing")
@@ -41,42 +41,44 @@ spotifyd_operation () {
             else
                 PLAYING=$(spt playback --device 'spotifyd' --format "Title: %t\nPublisher: %a\nPodcast: %h")
             fi
-            notify-send -a "Spotifyd" -u low -r ${NOTIFY_ID} "Spotifyd" "${PLAYING}" --icon="${ICON}"
+            notify-send -a "Spotifyd" -u low -r "$NOTIFY_ID" 'Now playing' "${PLAYING:-No playback details available}" --icon="$ICON"
             ;;
         "enable")
-            spotifyd
-            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is enabled" --icon=${ICON}
+            spotifyd || { notify-send -a 'Spotifyd' -u critical 'Service start failed' 'Could not start spotifyd' --icon="$ICON"; return 1; }
+            notify-send -a "Spotifyd" 'Service status' 'Started' --icon="$ICON"
             ;;
         "disable")
-            killall spotifyd
-            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is disabled" --icon=${ICON}
+            if pgrep -u "$USER" -x spotifyd >/dev/null; then
+                killall spotifyd || { notify-send -a 'Spotifyd' -u critical 'Service stop failed' 'Could not stop spotifyd' --icon="$ICON"; return 1; }
+            fi
+            notify-send -a "Spotifyd" 'Service status' 'Stopped' --icon="$ICON"
             ;;
         "attach")
-            spt playback --transfer spotifyd
-            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is attatched to spt" --icon=${ICON}
+            spt playback --transfer spotifyd || { notify-send -a 'Spotifyd' -u normal 'Transfer failed' 'Could not move playback to spotifyd' --icon="$ICON"; return 1; }
+            notify-send -a "Spotifyd" 'Playback transferred' 'spt is now using spotifyd' --icon="$ICON"
             ;;
         "reload")
-            killall spotifyd
-            spotifyd
-            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is reloaded" --icon=${ICON}
+            killall spotifyd 2>/dev/null || true
+            spotifyd || { notify-send -a 'Spotifyd' -u critical 'Service restart failed' 'Could not start spotifyd again' --icon="$ICON"; return 1; }
+            notify-send -a "Spotifyd" 'Service status' 'Restarted' --icon="$ICON"
             ;;
         "reload_and_attach")
-            killall spotifyd
-            spotifyd
+            killall spotifyd 2>/dev/null || true
+            spotifyd || { notify-send -a 'Spotifyd' -u critical 'Service restart failed' 'Could not start spotifyd again' --icon="$ICON"; return 1; }
             sleep 1.5
-            spt playback --transfer spotifyd
-            notify-send -a "Spotifyd" "Spotifyd" "Spotifyd is reloaded and attached to spt" --icon=${ICON}
+            spt playback --transfer spotifyd || { notify-send -a 'Spotifyd' -u normal 'Transfer failed' 'spotifyd restarted, but playback could not be moved' --icon="$ICON"; return 1; }
+            notify-send -a "Spotifyd" 'Service status' 'Restarted; spt playback moved to spotifyd' --icon="$ICON"
             ;;
         "enable_track_repeat")
             ps -aux | grep "bash ${I3_SCRIPT}/i3_spt_track_repeat.sh" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
-            notify-send -a "Spotifyd" -u "low" "Spotifyd" "Track repeat is enabled" --icon=${ICON}
+            notify-send -a "Spotifyd" -u low 'Track repeat' 'Starting repeat' --icon="$ICON"
             i3_spt_track_repeat.sh
             ;;
         "disable_track_repeat")
-            notify-send -a "Spotifyd" -u "low" "Spotifyd" "Track repeat is disabled" --icon=${ICON}
             ps -aux | grep "bash ${I3_SCRIPT}/i3_spt_track_repeat.sh" | \
                 awk 'NR==1 {print $2}' | xargs -I {} kill {}
+            notify-send -a "Spotifyd" -u low 'Track repeat' 'Stopped repeat' --icon="$ICON"
             ;;
         *)
             show_wrong_usage_message

@@ -26,30 +26,34 @@ show_help_message () {
 autotiling_operation () {
     case $1 in
         "disable_autotiling")
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 Autotiling is disabled" --icon="${ICON}"
-            killall autotiling
+            if pgrep -u "$USER" -x autotiling >/dev/null; then
+                killall autotiling || return 1
+                notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Disabled' --icon="$ICON"
+            else
+                notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Already off' --icon="$ICON"
+            fi
             ;;
         "enable_dwindling")
             killall autotiling
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 dwindling layout is enabled" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Starting the dwindling layout' --icon="$ICON"
             autotiling
             ;;
         "enable_master_stack")
             killall autotiling
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "i3 master-stack layout is enabled" --icon="${ICON}"
+            notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Starting the master stack layout' --icon="$ICON"
             autotiling --limit 2
             ;;
         "set_dwindling_as_default")
-            sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}"
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set dwindling layout as default" --icon="${ICON}"
+            sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}" || return 1
+            notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Dwindling layout saved as the startup default' --icon="$ICON"
             ;;
         "set_master_stack_as_default")
-            sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling \-\-limit 2/" "${STARTUP_CONFIG}"
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set master-stack layout as default" --icon="${ICON}"
+            sed -i "$COL_AUTOTILING s/.*/exec_always \-\-no\-startup\-id autotiling \-\-limit 2/" "${STARTUP_CONFIG}" || return 1
+            notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Master stack layout saved as the startup default' --icon="$ICON"
             ;;
         "set_no_autotiling_as_default")
-            sed -i "$COL_AUTOTILING s/.*/\#exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}"
-            notify-send -a "i3 Layout" -u "low" "i3 Autotiling" "Set no auto-tiling layout as default" --icon="${ICON}"
+            sed -i "$COL_AUTOTILING s/.*/\#exec_always \-\-no\-startup\-id autotiling/" "${STARTUP_CONFIG}" || return 1
+            notify-send -a "i3 Layout" -u low 'Automatic tiling' 'Disabled at startup' --icon="$ICON"
             ;;
         *)
             show_wrong_usage_message

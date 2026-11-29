@@ -300,4 +300,6 @@ esac
 
 # Send notification
 ICON="$HOME/.config/i3/share/64x64/list.png"
-notify-send -a "i3 Settings" -u low "i3 Default Value Changer" "Default $1 is set to $NEW_DEFAULT_VALUE" --icon="${ICON}"
+if [[ -n ${NEW_DEFAULT_VALUE:-} ]]; then
+    notify-send -a 'i3 Settings' -u low 'Default setting changed' "${CHANGE_ITEM//_/ } → $NEW_DEFAULT_VALUE" --icon="$ICON"
+fi

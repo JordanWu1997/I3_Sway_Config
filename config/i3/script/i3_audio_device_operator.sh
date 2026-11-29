@@ -47,12 +47,12 @@ list_devices () {
 }
 
 DEFAULT=$(pactl "get-default-$TYPE") || {
-    notify-send -u normal -a "$TITLE" "$TITLE" "Cannot reach the sound server" --icon="$ICON"
+    notify-send -u normal -a "$TITLE" 'Sound server unavailable' 'Cannot list or change audio devices' --icon="$ICON"
     exit 1
 }
 readarray -t DEVICES < <(list_devices)
 if (( ${#DEVICES[@]} == 0 )); then
-    notify-send -u normal -a "$TITLE" "$TITLE" "No device found" --icon="$ICON"
+    notify-send -u normal -a "$TITLE" 'No devices found' "No available $TITLE devices" --icon="$ICON"
     exit 1
 fi
 
@@ -67,7 +67,7 @@ NAME=${DEVICES[$INDEX]%%$'\t'*}
 DESCRIPTION=${DEVICES[$INDEX]#*$'\t'}
 
 pactl "set-default-$TYPE" "$NAME" || {
-    notify-send -u normal -a "$TITLE" "$TITLE" "Failed to switch to $DESCRIPTION" --icon="$ICON"
+    notify-send -u normal -a "$TITLE" 'Device switch failed' "$DESCRIPTION" --icon="$ICON"
     exit 1
 }
 # Move the running streams (first column of the short list is the stream id)
@@ -75,4 +75,4 @@ pactl list short "$STREAMS" | while read -r id _; do
     pactl "$MOVE" "$id" "$NAME" 2>/dev/null
 done
 
-notify-send -u low -a "$TITLE" "$TITLE" "$DESCRIPTION" --icon="$ICON"
+notify-send -u low -a "$TITLE" 'Device changed' "$DESCRIPTION" --icon="$ICON"

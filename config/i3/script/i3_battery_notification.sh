@@ -79,7 +79,17 @@ fi
 NOTIFICATION_TITLE="Battery"
 CAPACITY=$(cat "$BATTERY_DIR/capacity" 2>/dev/null)
 NOTIFICATION_BODY="Charge: ${CAPACITY:-unknown}%\nStatus: $STATUS\n"
-ICON="battery-good" # Default icon
+ICON="$HOME/.config/i3/share/64x64/battery.png"
+if [[ $CAPACITY =~ ^[0-9]+$ ]]; then
+    capacity_number=$((10#$CAPACITY))
+    if (( capacity_number <= 10 )); then
+        ICON="$HOME/.config/i3/share/64x64/battery-caution.png"
+    elif (( capacity_number <= 30 )); then
+        ICON="$HOME/.config/i3/share/64x64/battery-low.png"
+    elif (( capacity_number >= 95 )); then
+        ICON="$HOME/.config/i3/share/64x64/battery-full.png"
+    fi
+fi
 
 # --- 1. Get Power Consumption (Watts) ---
 POWER_NOW_UW=$(cat "$BATTERY_DIR/power_now" 2>/dev/null)

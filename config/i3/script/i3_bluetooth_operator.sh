@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 ROFI_CONFIG="$HOME/.config/rofi/config_singlecol.rasi"
-ICON="$HOME/.config/i3/share/64x64/wifi-connection.png"
+ICON="$HOME/.config/i3/share/64x64/bluetooth.png"
 
 notify() {
     if command -v notify-send >/dev/null 2>&1; then

@@ -145,7 +145,10 @@ show_nagbar(){
 }
 
 show_notify(){
-    local icon="${NOTIFY_ICON:-$HOME/.config/i3/share/64x64/notification.png}"
+    local icon="${NOTIFY_ICON:-$HOME/.config/i3/share/64x64/battery-low.png}"
+    if [[ -z ${NOTIFY_ICON:-} && ${PERC:-} =~ ^[0-9]+$ ]] && (( PERC <= 15 )); then
+        icon="$HOME/.config/i3/share/64x64/battery-caution.png"
+    fi
     notify-send -a "Battery" -u critical -i "$icon" "Low battery" "$1"
 }
 

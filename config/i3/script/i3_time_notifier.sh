@@ -8,7 +8,7 @@
 # Nothing is shown while i3 is not running.
 source "$(dirname "$(readlink -f "$0")")/i3_session_env.sh"
 
-ICON="$HOME/.config/i3/share/64x64/notification.png"
+ICON="$HOME/.config/i3/share/64x64/clock.png"
 
 # Send notification (run inside one i3 session's environment)
 notify_time () {

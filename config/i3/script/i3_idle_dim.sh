@@ -28,7 +28,7 @@ FADE_STEPS=32
 FADE_STEP_SECONDS=$(awk -v t="$FADE_SECONDS" -v n="$FADE_STEPS" 'BEGIN { print t / n }')
 DIM_PERCENT=10       # Wayland: backlight percent while dimmed
 WARN_SECONDS=10
-ICON="$HOME/.config/i3/share/64x64/wrench.png"
+ICON="$HOME/.config/i3/share/64x64/lock.png"
 # Present while there is a saved brightness of ours to restore
 XRANDR_STATE="${XDG_RUNTIME_DIR:-/tmp}/idle_dim_xrandr"
 BACKLIGHT_STATE="${XDG_RUNTIME_DIR:-/tmp}/idle_dim_saved"

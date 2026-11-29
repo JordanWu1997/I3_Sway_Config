@@ -23,7 +23,7 @@ source "$(dirname "$(readlink -f "$0")")/i3_single_instance.sh"
 # `xmodmap -pke` (space, Return, a, F1, ...). A rule matches only when exactly
 # those modifiers are held, so Ctrl+Shift+space does not match Shift+space.
 RULES=(
-    'Shift+space | ibus-chewing Input Method | Shift+space pressed\nFull/half character mode toggled'
+    'Shift+space | IBus input method | Full-width or half-width character mode toggled'
 )
 
 MODIFIERS=(Shift Ctrl Alt Super)

@@ -17,6 +17,17 @@ toolkit_workdir() {
     mkdir -p -- "$base" && mktemp -d "$base/i3-toolkit.XXXXXX"
 }
 
+copy_clipboard() {
+    if command -v xclip >/dev/null 2>&1; then
+        xclip -selection clipboard -in
+    elif command -v xsel >/dev/null 2>&1; then
+        xsel --clipboard --input
+    else
+        toolkit_notice 'Install xclip or xsel to copy captured content' 'Clipboard' "$ICON"
+        return 1
+    fi
+}
+
 read_screenshot() {
     local workdir image captured reader voice
     require_tool flameshot && require_tool tesseract || return 1

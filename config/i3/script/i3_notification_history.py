@@ -8,6 +8,7 @@ import re
 import subprocess
 import textwrap
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 
@@ -154,14 +155,14 @@ def show_detail(entry: Notification) -> bool:
 
 def browse(entries):
     if not entries:
-        return rofi(["No logged notifications yet"], "Notification history", "Esc: back") == -15
+        return rofi(["No notifications saved in the past 30 days"], "Notification history", "Esc: back") == -15
     rows = [history_row(entry) for entry in entries]
     selected = 0
     while True:
         index = rofi(
             rows,
             "Notification history",
-            "All logged notifications, newest first · Type to filter · Enter: full text · Esc: back · Alt+B: Search",
+            "Saved notifications from the past 30 days, newest first · Type to filter · Enter: full text · Esc: back · Alt+B: Search",
             selected,
         )
         if index == -15:
@@ -176,7 +177,8 @@ def browse(entries):
 def load_entries(log: Path):
     try:
         with log.open(encoding="utf-8", errors="replace") as stream:
-            return parse_history(stream)
+            cutoff = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
+            return [entry for entry in parse_history(stream) if entry.when >= cutoff]
     except FileNotFoundError:
         return []
 
@@ -194,9 +196,9 @@ def notification_menu(log: Path, operator: Path):
     while True:
         state = "on" if logger_running() else "off"
         choice = rofi(
-            ["Open · Notification history", "Logger · Enable", "Logger · Disable"],
+            ["Browse saved notifications", "Start saving new notifications", "Stop saving new notifications"],
             "Notifications",
-            f"Logger: {state}{' · ' + feedback if feedback else ''} · Alt+E: enable · Alt+D: disable · Esc/Alt+B: Search",
+            f"Saving: {state} · Showing the past 30 days{' · ' + feedback if feedback else ''} · Alt+E: start · Alt+D: stop · Esc/Alt+B: Search",
             controls=True,
         )
         if choice is None or choice == -15:
@@ -210,7 +212,7 @@ def notification_menu(log: Path, operator: Path):
         if not action:
             return
         result = subprocess.run([str(operator), action], capture_output=True, text=True, check=False)
-        feedback = ("Logger enabled" if action.startswith("enable") else "Logger disabled") if result.returncode == 0 else "Logger action failed"
+        feedback = ("Saving started" if action.startswith("enable") else "Saving stopped") if result.returncode == 0 else "Could not change notification logging"
 
 
 def main():

@@ -310,6 +310,10 @@ shortcut_guide_items() {
         'Workspace  |  Move window to workspace 1-10   Super+Shift+1-0' \
         'Workspace  |  Next / previous workspace       Super+Tab / Super+Shift+Tab' \
         'Modes      |  System controls                 Ctrl+Alt+S' \
+        'Modes      |  Toolkit tools                   Ctrl+Alt+T' \
+        'Dictation  |  Ctrl+Alt+T, D, hold Space; release to copy' \
+        'Dictation  |  Click the result notification to paste' \
+        'Notify     |  Browse saved notifications    Super+Backslash, Notifications' \
         'Share      |  LocalSend receive               Ctrl+Alt+T then l' \
         'Share      |  Ranger: send selection          ,s' \
         'Share      |  Ranger: receive in this folder  ,r' \
@@ -1281,8 +1285,8 @@ MODE=$(
         "🔍 Find · PDF Search" \
         "🚀 Open · Apps" \
         "🕒 Open · Recent Files" \
-        "🌐 Open · History" \
-        "🔔 Open · Notifications" \
+        "🌐 Open · Browser history" \
+        "🔔 Open · Notifications and logging" \
         "🔖 Open · Bookmarks" \
         "⌨️ Help · Keybindings" \
         "🧮 Tool · Calculator" \
@@ -1292,12 +1296,12 @@ MODE=$(
         "🪟 Go · Windows" \
         "🗂️ Go · Workspaces" \
         "🏷️ Go · Marks" \
-        "🖥️ Go · SSH" \
-        "💀 System · Kill" \
-        "🛑 System · Cancel" \
-        "🧹 System · Cache Cleanup" |
+        "🖥️ Connect · SSH host" \
+        "🛑 System · Stop processes" \
+        "⏹️ Search · Cancel running searches" \
+        "🧹 Search · Cache Cleanup" |
     rofi_menu "Search" -auto-select -no-custom \
-        -mesg 'Enter: open · Esc: close Omnisearch' \
+        -mesg 'Enter: choose · Esc: close Omnisearch' \
         -theme-str '
 #window {
     padding: 0px 20%;
@@ -1683,7 +1687,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *History*)
+    *Browser\ history*)
         [[ -f "$HISTORY" ]] || {
             notify "Brave history database not found"
             BACK_TO_SEARCH=yes
@@ -2128,18 +2132,19 @@ PY
             [[ -n "$SELECTED_PIDS" ]] || break
             COUNT=$(printf '%s\n' "$SELECTED_PIDS" | grep -c .)
             SIGNAL=$(
-                printf '%s\n' "SIGTERM" "Cancel" "SIGKILL" |
-                rofi_menu "Kill $COUNT process(es)" -auto-select -no-custom
+                printf '%s\n' "Cancel" "Stop normally (SIGTERM)" "Force stop (SIGKILL)" |
+                rofi_menu "Stop $COUNT process(es)?" -auto-select -no-custom \
+                    -mesg 'Normal stop lets apps clean up; force stop ends them immediately'
             ) || {
                 global_back_requested && break
                 continue
             }
             case "$SIGNAL" in
-                SIGTERM)
+                'Stop normally (SIGTERM)')
                     printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -TERM
                     break
                     ;;
-                SIGKILL)
+                'Force stop (SIGKILL)')
                     printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -KILL
                     break
                     ;;

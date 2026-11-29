@@ -192,9 +192,9 @@ def load_entries(log: Path):
 
 
 def logger_running() -> bool:
-    script = Path.home() / ".config/i3/script/i3_notify_logger.sh"
     return subprocess.run(
-        ["pgrep", "-u", str(os.getuid()), "-f", str(script)],
+        ["pgrep", "-u", str(os.getuid()), "-f",
+         r"^([^ ]*/)?(ba)?sh ([^ ]*/)?i3_notify_logger[.]sh( |$)"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False,
     ).returncode == 0
 

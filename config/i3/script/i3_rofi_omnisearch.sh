@@ -1285,9 +1285,9 @@ MODE=$(
         "🔍 Find · PDF Search" \
         "🚀 Open · Apps" \
         "🕒 Open · Recent Files" \
-        "🌐 Open · Browser history" \
+        "🌐 Open · Brave history" \
         "🔔 Open · Notifications and logging" \
-        "🔖 Open · Bookmarks" \
+        "🔖 Open · Brave bookmarks" \
         "⌨️ Help · Keybindings" \
         "🧮 Tool · Calculator" \
         "🌐 Tool · Translate" \
@@ -1687,7 +1687,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Browser\ history*)
+    *Brave\ history*)
         [[ -f "$HISTORY" ]] || {
             notify "Brave history database not found"
             BACK_TO_SEARCH=yes
@@ -1733,7 +1733,7 @@ PY
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
 
             ROFI_STATUS=0
-            SELECTED=$(printf '%s\n' "${HISTORY_ROWS[@]}" | rofi_menu "History" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
+            SELECTED=$(printf '%s\n' "${HISTORY_ROWS[@]}" | rofi_menu "Brave history" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
             [[ $ROFI_STATUS == 15 ]] && { BACK_TO_SEARCH=yes; break; }
             [[ -n "$SELECTED" && ( $ROFI_STATUS == 0 || $ROFI_STATUS == 12 ) ]] || break
 
@@ -1810,7 +1810,7 @@ PY
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
 
             ROFI_STATUS=0
-            SELECTED=$(printf '%s\n' "${BMARK_ROWS[@]}" | rofi_menu "Bookmarks" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
+            SELECTED=$(printf '%s\n' "${BMARK_ROWS[@]}" | rofi_menu "Brave bookmarks" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
             [[ $ROFI_STATUS == 15 ]] && { BACK_TO_SEARCH=yes; break; }
             [[ -n "$SELECTED" && ( $ROFI_STATUS == 0 || $ROFI_STATUS == 12 ) ]] || break
 

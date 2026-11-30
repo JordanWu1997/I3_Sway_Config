@@ -11,13 +11,13 @@ set -o pipefail
 ###########################################################
 
 # Requirements:
-#   rofi(>=1.7.0) fd/fdfind ripgrep pdfgrep sqlite3 jq wmctrl xclip git neovim poppler-utils file xdg-utils
+#   rofi(>=1.7.0) fd/fdfind ripgrep pdfgrep sqlite3 jq xclip git neovim poppler-utils file xdg-utils
 #
 # Optional:
 #   notify-send xdg-open parcellite i3-msg
 
 # Installation:
-#   apt install fdfind ripgrep pdfgrep sqlite jq wmctrl xclip git neovim poppler-utils
+#   apt install fdfind ripgrep pdfgrep sqlite jq xclip git neovim poppler-utils
 #   apt install notify-send parcellite
 
 # ============================================================
@@ -2039,7 +2039,10 @@ PY
             BACK_TO_SEARCH=yes
             continue
         }
-        wmctrl -i -a "$(printf '0x%x' "${WINDOW_IDS[WINDOW_INDEX]}")"
+        # i3 focus switches workspace too; wmctrl's activation request could be
+        # downgraded to "urgent" by focus_on_window_activation smart.
+        i3-msg "[id=${WINDOW_IDS[WINDOW_INDEX]}] focus" >/dev/null ||
+            notify 'Could not switch; the window may have closed'
         ;;
 
     *Workspaces*)
@@ -2148,6 +2151,12 @@ PY
         done
         [[ -z "$SELECTED_PIDS" ]] && BACK_TO_SEARCH=yes
         global_back_requested && BACK_TO_SEARCH=yes
+        ;;
+
+    *)
+        # A menu label that no pattern above matches (e.g. after a rename).
+        notify "Unknown menu entry: $MODE" 3000
+        BACK_TO_SEARCH=yes
         ;;
 esac
 if [[ $BACK_TO_SEARCH == yes ]] || global_back_requested; then

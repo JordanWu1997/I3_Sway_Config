@@ -1823,10 +1823,6 @@ PY
         ;;
 
     *Brave\ bookmarks*)
-<<<<<<< HEAD
-        [[ -f "$BOOKMARK" ]] || {
-            notify "Brave bookmarks file not found"
-=======
         mapfile -t BOOKMARK_FILES < <(brave_bookmark_files)
         ((${#BOOKMARK_FILES[@]})) || {
             if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
@@ -1836,7 +1832,6 @@ PY
             else
                 notify 'No Brave bookmarks found; set I3_BRAVE_BOOKMARKS_FILE for a custom path' 6000
             fi
->>>>>>> 423566502f8f24d81fa429d733965efcd9e3046b
             BACK_TO_SEARCH=yes
             continue
         }

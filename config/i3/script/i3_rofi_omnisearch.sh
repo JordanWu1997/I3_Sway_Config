@@ -1774,7 +1774,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Bookmarks*)
+    *Brave\ bookmarks*)
         [[ -f "$BOOKMARK" ]] || {
             notify "Brave bookmarks file not found"
             BACK_TO_SEARCH=yes
@@ -2117,7 +2117,7 @@ PY
         global_back_requested && BACK_TO_SEARCH=yes
         ;;
 
-    *Kill*)
+    *Stop\ processes*)
         SELECTED_PIDS=''
         while true; do
             SELECTED_PIDS=$(

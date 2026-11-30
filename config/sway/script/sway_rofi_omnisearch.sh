@@ -325,6 +325,8 @@ shortcut_guide_items() {
         'Workspace  |  Move window to workspace 1-10   Super+Shift+1-0' \
         'Workspace  |  Next / previous workspace       Super+Tab / Super+Shift+Tab' \
         'Modes      |  System controls                 Ctrl+Alt+S' \
+        'Modes      |  Toolkit tools                   Ctrl+Alt+T' \
+        'Notify     |  Browse saved notifications    Super+Backslash, Notifications' \
         'Share      |  LocalSend receive               Ctrl+Alt+T then l' \
         'Share      |  Ranger: send selection          ,s' \
         'Share      |  Ranger: receive in this folder  ,r' \
@@ -380,7 +382,7 @@ show_keybinding_menu() {
 
 notify() {
     command -v notify-send >/dev/null 2>&1 &&
-        notify-send -t "${2:-1000}" "Rofi Omnisearch" "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
+        notify-send -a 'sway Omnisearch' -t "${2:-1000}" 'Search' "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
 }
 
 global_cancel() {
@@ -1300,9 +1302,9 @@ MODE=$(
         "🔍 Find · PDF Search" \
         "🚀 Open · Apps" \
         "🕒 Open · Recent Files" \
-        "🌐 Open · History" \
-        "🔔 Open · Notifications" \
-        "🔖 Open · Bookmarks" \
+        "🌐 Open · Brave history" \
+        "🔔 Open · Notifications and logging" \
+        "🔖 Open · Brave bookmarks" \
         "⌨️ Help · Keybindings" \
         "🧮 Tool · Calculator" \
         "🌐 Tool · Translate" \
@@ -1311,12 +1313,12 @@ MODE=$(
         "🪟 Go · Windows" \
         "🗂️ Go · Workspaces" \
         "🏷️ Go · Marks" \
-        "🖥️ Go · SSH" \
-        "💀 System · Kill" \
-        "🛑 System · Cancel" \
-        "🧹 System · Cache Cleanup" |
+        "🖥️ Connect · SSH host" \
+        "🛑 System · Stop processes" \
+        "⏹️ Search · Cancel running searches" \
+        "🧹 Search · Cache Cleanup" |
     rofi_menu "Search" -auto-select -no-custom \
-        -mesg 'Enter: open · Esc: close Omnisearch' \
+        -mesg 'Enter: choose · Esc: close Omnisearch' \
         -theme-str '
 #window {
     padding: 0px 20%;
@@ -1328,7 +1330,7 @@ top-space, bottom-space { expand: true; }
 '
 )
 
-[[ -n "$MODE" ]] || { notify "Omnisearch closed"; exit 0; }
+[[ -n "$MODE" ]] || exit 0
 
 # ============================================================
 # Modes
@@ -1359,7 +1361,7 @@ case "$MODE" in
             EXPR=$(echo "" | rofi_menu "Calculate (Enter to evaluate)" -filter "$EXPR")
 
             # Exit if user presses Escape or submits an empty string
-            [[ $? -ne 0 || -z "$EXPR" ]] && { notify "Calculator closed"; break; }
+            [[ $? -ne 0 || -z "$EXPR" ]] && break
 
             # Pass input as data and allow only arithmetic and math functions.
             RESULT=$(python3 - "$EXPR" <<'PY'
@@ -1702,14 +1704,12 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *History*)
+    *Brave\ history*)
         [[ -f "$HISTORY" ]] || {
             notify "Brave history database not found"
             BACK_TO_SEARCH=yes
             continue
         }
-
-        notify "Loading browser history..."
 
         HISTORY_COPY=$(mktemp)
         trap 'rm -f "$HISTORY_COPY"' EXIT
@@ -1750,7 +1750,7 @@ PY
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
 
             ROFI_STATUS=0
-            SELECTED=$(printf '%s\n' "${HISTORY_ROWS[@]}" | rofi_menu "History" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
+            SELECTED=$(printf '%s\n' "${HISTORY_ROWS[@]}" | rofi_menu "Brave history" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
             [[ $ROFI_STATUS == 15 ]] && { BACK_TO_SEARCH=yes; break; }
             [[ -n "$SELECTED" && ( $ROFI_STATUS == 0 || $ROFI_STATUS == 12 ) ]] || break
 
@@ -1791,14 +1791,12 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Bookmarks*)
+    *Brave\ bookmarks*)
         [[ -f "$BOOKMARK" ]] || {
             notify "Brave bookmarks file not found"
             BACK_TO_SEARCH=yes
             continue
         }
-
-        notify "Loading bookmarks..."
 
         BMARK_DATA=$(
             jq -r '
@@ -1829,7 +1827,7 @@ PY
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
 
             ROFI_STATUS=0
-            SELECTED=$(printf '%s\n' "${BMARK_ROWS[@]}" | rofi_menu "Bookmarks" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
+            SELECTED=$(printf '%s\n' "${BMARK_ROWS[@]}" | rofi_menu "Brave bookmarks" "${ROFI_ARGS[@]}") || ROFI_STATUS=$?
             [[ $ROFI_STATUS == 15 ]] && { BACK_TO_SEARCH=yes; break; }
             [[ -n "$SELECTED" && ( $ROFI_STATUS == 0 || $ROFI_STATUS == 12 ) ]] || break
 
@@ -1899,8 +1897,8 @@ record_header_size = 28
 
 def notify(message):
     try:
-        subprocess.run(["notify-send", "-i", os.path.expanduser("~/.config/i3/share/64x64/list.png"),
-                        "Rofi Omnisearch", message],
+        subprocess.run(["notify-send", "-a", "sway Omnisearch", "-i", os.path.expanduser("~/.config/i3/share/64x64/list.png"),
+                        "Clipboard history", message],
                        stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
     except FileNotFoundError:
@@ -2127,7 +2125,7 @@ PY
         global_back_requested && BACK_TO_SEARCH=yes
         ;;
 
-    *Kill*)
+    *Stop\ processes*)
         SELECTED_PIDS=''
         while true; do
             SELECTED_PIDS=$(
@@ -2138,18 +2136,19 @@ PY
             [[ -n "$SELECTED_PIDS" ]] || break
             COUNT=$(printf '%s\n' "$SELECTED_PIDS" | grep -c .)
             SIGNAL=$(
-                printf '%s\n' "SIGTERM" "Cancel" "SIGKILL" |
-                rofi_menu "Kill $COUNT process(es)" -auto-select -no-custom
+                printf '%s\n' "Cancel" "Stop normally (SIGTERM)" "Force stop (SIGKILL)" |
+                rofi_menu "Stop $COUNT process(es)?" -auto-select -no-custom \
+                    -mesg 'Normal stop lets apps clean up; force stop ends them immediately'
             ) || {
                 global_back_requested && break
                 continue
             }
             case "$SIGNAL" in
-                SIGTERM)
+                'Stop normally (SIGTERM)')
                     printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -TERM
                     break
                     ;;
-                SIGKILL)
+                'Force stop (SIGKILL)')
                     printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -KILL
                     break
                     ;;

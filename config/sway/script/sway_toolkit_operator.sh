@@ -45,7 +45,7 @@ show_help_message () {
     echo "  [reload_ibus_daemon]: reload ibus daemon (input method manager)"
     echo "  [reload_gestures]: reload libinput-gestures daemon (sway: native bindgesture)"
     echo "  [show_brave_browser]: show brave-browser windows"
-    echo "  [kill_process]: kill selected PID (use kill -9 command)"
+    echo "  [kill_process]: select a process, then choose Stop normally or Force kill"
     echo "  [test_audio_IO]: test audio IO by recording and playing (alsa: arecord and aplay)"
     echo "  [translate_clip]: translate item in current clipboard (trans: tranlate; wl-paste: clipboard)"
 }
@@ -55,9 +55,31 @@ not_supported () {
     exit 1
 }
 
-# Function to convert lstart to formatted time
-format_start_time() {
-    date -d "$1 $2 $3 $4" +"%m-%d %H:%M:%S"
+# Pick one of the user's processes, then stop it with SIGTERM or SIGKILL
+# (same picker as i3_toolkit_operator.sh; ps + rofi only, nothing X11-specific)
+kill_process () {
+    local selected pid choice signal process_name
+    local process_icon="$HOME/.config/i3/share/64x64/window.png"
+    selected=$(ps -u "$USER" -o pid=,lstart=,cmd= --sort=pid |
+        rofi -dmenu -i -no-custom -p "Select your process [$USER]" \
+            -config "$HOME/.config/rofi/config_singlecol.rasi") || return 0
+    read -r pid _ <<< "$selected"
+    [[ $pid =~ ^[0-9]+$ ]] || return 0
+    process_name=$(ps -p "$pid" -o comm= 2>/dev/null) || process_name=process
+    choice=$(printf 'Cancel\nStop normally (SIGTERM)\nForce kill (SIGKILL)\n' |
+        rofi -dmenu -no-custom -selected-row 0 -p "Stop $process_name (PID $pid)?" \
+            -mesg 'Normal stop lets the app clean up; force kill ends it immediately') || return 0
+    case $choice in
+        'Stop normally (SIGTERM)') signal=TERM ;;
+        'Force kill (SIGKILL)') signal=KILL ;;
+        *) return 0 ;;
+    esac
+    if kill -s "$signal" "$pid"; then
+        notify-send -a 'sway Toolkit' -u low 'Process manager' "Sent SIG$signal to $process_name (PID $pid)" --icon="$process_icon"
+    else
+        notify-send -a 'sway Toolkit' -u low 'Process manager' "Could not stop $process_name (PID $pid)" --icon="$process_icon"
+        return 1
+    fi
 }
 
 # ImageMagick 7 (magick) or 6 (convert)
@@ -186,24 +208,7 @@ toolkit_operation () {
             fi
             ;;
         'kill_process')
-            # Only show processes for the current user
-            ps -u "$USER" -o pid,lstart,cmd --sort=pid --no-headers | \
-                while read -r PID DAY MONTH DATE TIME YEAR CMD; do
-                    START=$(format_start_time "$DAY" "$MONTH" "$DATE" "$TIME" "$YEAR")
-                    printf "%5s  %s  %s\n" "$PID" "$START" "$CMD"
-                done | rofi -dmenu -i -p "Select your process to kill [${USER}]" \
-                    -config "$HOME/.config/rofi/config_singlecol.rasi" | {
-                read -r PID _
-                # Early stop
-                [ -z "$PID" ] && exit 0
-                # Confirmation
-                CONFIRM=$(echo -e "No\nYes" | rofi -dmenu -p "Kill PID $PID?")
-                if [[ "$CONFIRM" == "Yes" ]]; then
-                    kill -9 "$PID" && \
-                        notify-send "Toolkit Mode" "Killed PID $PID" --icon ${ICON} || \
-                        notify-send "Toolkit Mode" "Failed to kill PID $PID" --icon ${ICON}
-                fi
-            }
+            kill_process
             ;;
         'test_audio_IO')
             TEMP_FILE="default_test.wav"; DURATION=5

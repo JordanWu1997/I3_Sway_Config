@@ -167,22 +167,48 @@ set_idle_expiry () {
     notify-send -u low "Dunst" "$message" --icon="$ICON"
 }
 
+logger_pids () {
+    pgrep -u "$(id -u)" -f -- '^([^ ]*/)?(ba)?sh ([^ ]*/)?i3_notify_logger[.]sh( |$)'
+}
+
+logger_running () {
+    logger_pids >/dev/null
+}
+
+wait_for_logger () {
+    local wanted=$1 attempt
+    for ((attempt = 0; attempt < 20; attempt++)); do
+        if [[ $wanted == on ]] && logger_running; then
+            # Give startup failures time to surface before reporting success.
+            sleep 0.2
+            logger_running && return 0
+        elif [[ $wanted == off ]] && ! logger_running; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
 enable_dunst_logger () {
-    swaymsg exec "$I3_SCRIPT/i3_notify_logger.sh $HOME/.config/dunst/log.txt"
+    swaymsg exec "'$I3_SCRIPT/i3_notify_logger.sh' '$HOME/.config/dunst/log.txt'" >/dev/null || return 1
+    wait_for_logger on
 }
 
 disable_dunst_logger () {
-    ps -aux | \
-        grep "[bash] $HOME/.config/i3/script/i3_notify_logger.sh" | \
-        awk '{print $2}' | \
-        xargs -I {} kill {}
+    local -a pids=()
+    mapfile -t pids < <(logger_pids)
+    if ((${#pids[@]})); then
+        kill "${pids[@]}" 2>/dev/null || true
+    fi
+    wait_for_logger off
 }
 
 show_dunst_logger_status () {
-    if ps -aux | grep "[bash] $HOME/.config/i3/script/i3_notify_logger.sh"; then
-        notify-send "Dunst" "Dunst logger is running" --icon=${ICON}
+    if logger_running; then
+        notify-send -a 'sway Notifications' 'Logging' 'Saving new notifications is on (30-day history)' --icon="$ICON"
     else
-        notify-send "Dunst" "Dunst logger is NOT running" --icon=${ICON}
+        notify-send -a 'sway Notifications' 'Logging' 'Saving new notifications is off; existing history remains available' --icon="$ICON"
     fi
 }
 
@@ -217,11 +243,22 @@ dunst_operation () {
             set_idle_expiry keep
             ;;
         "enable_dunst_logger")
-            disable_dunst_logger
-            enable_dunst_logger
+            if ! disable_dunst_logger; then
+                notify-send -a 'sway Notifications' -u critical 'Logging failed to restart' 'The existing notification logger could not be stopped' --icon="$ICON"
+                return 1
+            fi
+            if ! enable_dunst_logger; then
+                notify-send -a 'sway Notifications' -u critical 'Logging failed to start' 'New notifications are not being saved; check the logger or D-Bus session' --icon="$ICON"
+                return 1
+            fi
+            notify-send -a 'sway Notifications' -u low 'Logging' 'Saving new notifications is on (30-day history)' --icon="$ICON"
             ;;
         "disable_dunst_logger")
-            disable_dunst_logger
+            if ! disable_dunst_logger; then
+                notify-send -a 'sway Notifications' -u critical 'Logging failed to stop' 'The notification logger is still running' --icon="$ICON"
+                return 1
+            fi
+            notify-send -a 'sway Notifications' -u low 'Logging' 'Saving new notifications is off; existing history remains available' --icon="$ICON"
             ;;
         "show_dunst_logger_status")
             show_dunst_logger_status

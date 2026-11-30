@@ -154,8 +154,11 @@ show_nagbar(){
 }
 
 show_notify(){
-    local icon="${NOTIFY_ICON:-$HOME/.config/i3/share/64x64/notification.png}"
-    notify-send -u critical -i "$icon" "$1"
+    local icon="${NOTIFY_ICON:-$HOME/.config/i3/share/64x64/battery-low.png}"
+    if [[ -z ${NOTIFY_ICON:-} && ${PERC:-} =~ ^[0-9]+$ ]] && (( PERC <= 15 )); then
+        icon="$HOME/.config/i3/share/64x64/battery-caution.png"
+    fi
+    notify-send -a "Battery" -u critical -i "$icon" "Low battery" "$1"
 }
 
 play_sound(){
@@ -165,12 +168,16 @@ play_sound(){
 }
 
 show_message(){
+    local notified=0
     play_sound &
-    if [[ -n $USE_NOTIFY_SEND ]] && which notify-send; then
-        show_notify "$1"
-    elif [[ -z $DONT_USE_WISH ]] && which wish; then
+    if [[ -n $USE_NOTIFY_SEND ]] && command -v notify-send >/dev/null 2>&1; then
+        show_notify "$1" && notified=1
+    fi
+    if [[ -n $DONT_USE_WISH ]]; then
+        show_nagbar "$1"
+    elif (( ! notified )) && command -v wish >/dev/null 2>&1; then
         show_popup "$1"
-    else
+    elif (( ! notified )); then
         show_nagbar "$1"
     fi
 } >&2
@@ -210,7 +217,7 @@ main (){
 
             if [[ $PERC -lt $LIMIT ]]; then
                 debug "showing warning"
-                show_message "${MESSAGE}"
+                show_message "${MESSAGE} (${PERC}% remaining)"
 
                 if [[ -z $POPUP_CLICKED ]]; then
                     # first click; set limit lower

@@ -7,7 +7,7 @@ BAR_HEIGHT=$(awk '$2=="$default_i3bar_height" {print $3; exit}' "$BAR_CONFIG")
 CONKY_DEFAULT_YOFFSET=$(awk '$2=="$default_conky_gap_y" {print $3; exit}' "$BAR_CONFIG")
 
 # for_each_i3_session, i3_session_kill: per-session env for cron
-# (bar_refresh_with_crontab)
+# (refresh_with_crontab)
 source "$(dirname "$(readlink -f "$0")")/i3_session_env.sh"
 
 # Restart the i3bars of the i3 session on $DISPLAY. Only that session's bars are
@@ -140,9 +140,9 @@ bar_operation () {
                 return 1
             fi
             ;;
-        "refresh_with_crontab")
+        "refresh_with_crontab"|"bar_refresh_with_crontab")  # old name kept for existing crontabs
             # In `crontab -e`, add following line to refresh bar every hour
-            # 0 * * * * /home/jordan/.config/i3/script/i3_bar_operator.sh bar_refresh_with_crontab
+            # 0 * * * * /home/jordan/.config/i3/script/i3_bar_operator.sh refresh_with_crontab
             # i3-msg finds the i3 IPC socket through the X session, so each session's
             # DISPLAY/XAUTHORITY are needed (taken from its i3, see i3_session_env.sh).
             # The bars of every i3 session of this user are restarted.

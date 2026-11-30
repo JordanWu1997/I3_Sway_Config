@@ -87,7 +87,7 @@ workspace_operation () {
             ;;
         "kill_current")
             i3-resurrect save
-            i3-msg [workspace='__focused__'] kill
+            i3-msg "[workspace=__focused__] kill"
             ;;
         "save_current")
             i3-resurrect save
@@ -158,7 +158,7 @@ workspace_operation () {
             if [[ ! -z ${WS} ]]; then
                 i3-msg "workspace \"$WS\""
                 i3-resurrect save
-                i3-msg [workspace='__focused__'] kill
+                i3-msg "[workspace=__focused__] kill"
                 i3-msg workspace back_and_forth
             fi
             ;;

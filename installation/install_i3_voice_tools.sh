@@ -49,4 +49,4 @@ espeak-ng --version
 espeak --version
 "$binary" --help >/dev/null 2>&1 || true
 printf 'Ready: %s\nModel: %s\n' "$binary" "$model_file"
-printf 'Capture keys: Ctrl+Alt+T, C, 4 (read screenshot) or 5 (dictate).\n'
+printf 'Keys: Ctrl+Alt+T, C, 4 (read screenshot); Ctrl+Alt+T, D, then hold Space (dictate).\n'

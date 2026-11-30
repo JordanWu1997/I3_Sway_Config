@@ -194,7 +194,9 @@ dictation_start() {
     fi
     IFS= read -r stat < "/proc/$pid/stat"
     read -r -a fields <<< "${stat##*) }"
-    printf '%s %s\n' "$pid" "${fields[19]}" > "$state_dir/recorder"
+    # Write then rename so a Space auto-repeat never reads a half-written file.
+    printf '%s %s\n' "$pid" "${fields[19]}" > "$state_dir/recorder.tmp" &&
+        mv -f -- "$state_dir/recorder.tmp" "$state_dir/recorder"
     notify-send -a 'i3 Toolkit' -p -u low -t 60000 'Dictation · listening' 'Release Space to transcribe and copy.' \
         --icon="$MIC_ICON" > "$state_dir/notice_id" || true
     : > "$state_dir/ready"

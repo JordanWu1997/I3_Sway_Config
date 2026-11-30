@@ -300,33 +300,13 @@ show_help_message () {
     echo "  [reload_ibus_daemon]: reload ibus daemon (input method manager)"
     echo "  [reload_gestures]: reload libinput-gestures daemon (trackpad gesture)"
     echo "  [show_brave_browser]: show brave=browser windows"
-    echo "  [kill_process]: select a process, then choose Stop normally or Force kill"
+    echo "  [kill_process]: select one or more of your processes, then choose normal or force stop"
     echo "  [test_audio_IO]: test audio IO by recording and playing (alsa: arecord and aplay)"
     echo "  [translate_clip]: translate item in current clipboard (trans: tranlate; xclip or xsel: clipboard)"
 }
 
 kill_process() {
-    local selected pid choice signal process_name
-    selected=$(ps -u "$USER" -o pid=,lstart=,cmd= --sort=pid |
-        rofi -dmenu -i -no-custom -p "Select your process [$USER]" \
-            -config "$HOME/.config/rofi/config_singlecol.rasi") || return 0
-    read -r pid _ <<< "$selected"
-    [[ $pid =~ ^[0-9]+$ ]] || return 0
-    process_name=$(ps -p "$pid" -o comm= 2>/dev/null) || process_name=process
-    choice=$(printf 'Cancel\nStop normally (SIGTERM)\nForce kill (SIGKILL)\n' |
-        rofi -dmenu -no-custom -selected-row 0 -p "Stop $process_name (PID $pid)?" \
-            -mesg 'Normal stop lets the app clean up; force kill ends it immediately') || return 0
-    case $choice in
-        'Stop normally (SIGTERM)') signal=TERM ;;
-        'Force kill (SIGKILL)') signal=KILL ;;
-        *) return 0 ;;
-    esac
-    if kill -s "$signal" "$pid"; then
-        toolkit_notice "Sent SIG$signal to $process_name (PID $pid)" 'Process manager' "$PROCESS_ICON"
-    else
-        toolkit_notice "Could not stop $process_name (PID $pid)" 'Process manager' "$PROCESS_ICON"
-        return 1
-    fi
+    "$(dirname -- "$(readlink -f -- "$0")")/i3_process_picker.sh" mine
 }
 
 test_audio_io() (

@@ -32,7 +32,6 @@ ROFI_BACK_BINDING=(-kb-move-word-back 'Control+Left' -kb-custom-6 'Alt+b')
 TERMINAL="${TERMINAL:-kitty}"
 DOCUMENT_DIR="$HOME/Documents"
 HISTORY="$HOME/.config/BraveSoftware/Brave-Browser/Default/History"
-BOOKMARK="$HOME/.config/BraveSoftware/Brave-Browser/Default/Bookmarks"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rofi-omnisearch"
 LAST_DIR_FILE="$CACHE_DIR/last_dir"
 LAST_GREP_QUERY_FILE="$CACHE_DIR/last_grep_query"
@@ -370,6 +369,51 @@ show_keybinding_menu() {
 notify() {
     command -v notify-send >/dev/null 2>&1 &&
         notify-send -a 'i3 Omnisearch' -t "${2:-1000}" 'Search' "$1" --icon="$HOME/.config/i3/share/64x64/list.png"
+}
+
+brave_bookmark_files() {
+    local root file
+    local -a roots=()
+    if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
+        [[ -f $I3_BRAVE_BOOKMARKS_FILE ]] && printf '%s\n' "$I3_BRAVE_BOOKMARKS_FILE"
+        return
+    fi
+    if [[ -n ${I3_BRAVE_USER_DATA_DIR:-} ]]; then
+        roots=("$I3_BRAVE_USER_DATA_DIR")
+    else
+        roots=(
+            "${XDG_CONFIG_HOME:-$HOME/.config}/BraveSoftware/Brave-Browser"
+            "$HOME/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
+            "$HOME/snap/brave/current/.config/BraveSoftware/Brave-Browser"
+            "$HOME/snap/brave/common/.config/BraveSoftware/Brave-Browser"
+        )
+    fi
+    for root in "${roots[@]}"; do
+        [[ -d $root ]] || continue
+        for file in "$root"/Default/Bookmarks "$root"/Profile\ */Bookmarks; do
+            [[ -f $file ]] && printf '%s\n' "$file"
+        done
+    done
+}
+
+focus_target_visible() {
+    local field=$1 target=$2
+    i3-msg -t get_tree 2>/dev/null |
+        jq -e --arg field "$field" --argjson target "$target" '
+            def focused_within:
+                .focused == true or any(((.nodes // []) + (.floating_nodes // []))[]; focused_within);
+            any(recurse(.nodes[]?, .floating_nodes[]?);
+                .[$field] == $target and focused_within)
+        ' >/dev/null
+}
+
+wait_for_focus() {
+    local attempt
+    for ((attempt = 0; attempt < 6; attempt++)); do
+        focus_target_visible "$1" "$2" && return 0
+        sleep 0.05
+    done
+    return 1
 }
 
 global_cancel() {
@@ -1083,7 +1127,7 @@ show_search_results() (
         rofi_args=(-multi-select -no-custom -async-pre-read 0 -format "f"$'\t'"$format"
             -kb-row-left 'Control+h' -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
             -kb-custom-4 'Alt+h' -kb-custom-5 'Alt+i' "${ROFI_BACK_BINDING[@]}"
-            -mesg "$progress$(search_scope_label) · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
+            -mesg "$progress$(search_scope_label) · Shift+Enter: mark multiple · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
         [[ -n $last_selection ]] && rofi_args+=(-select "$last_selection")
         [[ -n $last_filter ]] && rofi_args+=(-filter "$last_filter")
 
@@ -1262,6 +1306,10 @@ if [[ ${1:-} == --keybindings ]]; then
     shift
     show_keybinding_menu
     rm -f -- "$NAV_BACK_FILE"
+fi
+
+if [[ ${1:-} == --stop-processes ]]; then
+    exec "$(dirname -- "$SCRIPT_PATH")/i3_process_picker.sh" all
 fi
 
 if (( $# > 0 )); then
@@ -1575,7 +1623,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"s"
                 -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+P: preview · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -1727,7 +1775,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
             [[ -n "$LAST_FILTER" ]] && ROFI_ARGS+=("-filter" "$LAST_FILTER")
@@ -1775,26 +1823,46 @@ PY
         ;;
 
     *Brave\ bookmarks*)
+<<<<<<< HEAD
         [[ -f "$BOOKMARK" ]] || {
             notify "Brave bookmarks file not found"
+=======
+        mapfile -t BOOKMARK_FILES < <(brave_bookmark_files)
+        ((${#BOOKMARK_FILES[@]})) || {
+            if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
+                notify "Brave bookmarks file not found: $I3_BRAVE_BOOKMARKS_FILE" 6000
+            elif [[ -n ${I3_BRAVE_USER_DATA_DIR:-} ]]; then
+                notify "No Brave bookmarks found in: $I3_BRAVE_USER_DATA_DIR" 6000
+            else
+                notify 'No Brave bookmarks found; set I3_BRAVE_BOOKMARKS_FILE for a custom path' 6000
+            fi
+>>>>>>> 423566502f8f24d81fa429d733965efcd9e3046b
             BACK_TO_SEARCH=yes
             continue
         }
 
         BMARK_DATA=$(
-            jq -r '
-                .. | objects | select(.url != null) |
-                "\(.url)\t\((.name // "Untitled") | gsub("[\\n\\r\\t]"; " "))"
-            ' "$BOOKMARK"
+            for bookmark_file in "${BOOKMARK_FILES[@]}"; do
+                profile=${bookmark_file%/Bookmarks}
+                profile=${profile##*/}
+                jq -r --arg profile "$profile" '
+                    .. | objects | select(.url | type == "string") |
+                    "\($profile)\t\(.url | gsub("[\\n\\r\\t]"; " "))\t\((.name // "Untitled") | gsub("[\\n\\r\\t]"; " "))"
+                ' "$bookmark_file"
+            done
         )
 
         [[ -n "$BMARK_DATA" ]] || { notify "🚫 No bookmarks found."; BACK_TO_SEARCH=yes; continue; }
 
         BMARK_ROWS=()
         BMARK_URLS=()
-        while IFS=$'\t' read -r URL TITLE; do
+        while IFS=$'\t' read -r PROFILE URL TITLE; do
             [[ -n "$URL" ]] || continue
-            BMARK_ROWS+=("${TITLE:-Untitled} │ $URL")
+            if ((${#BOOKMARK_FILES[@]} > 1)); then
+                BMARK_ROWS+=("[$PROFILE] ${TITLE:-Untitled} │ $URL")
+            else
+                BMARK_ROWS+=("${TITLE:-Untitled} │ $URL")
+            fi
             BMARK_URLS+=("$URL")
         done <<< "$BMARK_DATA"
 
@@ -1803,7 +1871,7 @@ PY
         while true; do
             ROFI_ARGS=("-multi-select" "-no-custom" "-format" "f"$'\t'"i"
                 -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}"
-                -mesg 'Enter: open · Alt+A: actions · Esc/Alt+B: Search')
+                -mesg 'Shift+Enter: mark multiple · Enter: open · Alt+A: actions · Esc/Alt+B: Search')
 
             # Restore the previous input and selected row after an action.
             [[ -n "$LAST_SELECTION" ]] && ROFI_ARGS+=("-select" "$LAST_SELECTION")
@@ -2087,7 +2155,12 @@ PY
             BACK_TO_SEARCH=yes
             continue
         }
-        i3-msg "[con_id=${MARK_IDS[MARK_INDEX]}] focus" >/dev/null
+        if ! i3-msg "[con_id=${MARK_IDS[MARK_INDEX]}] focus" >/dev/null 2>&1 ||
+            ! wait_for_focus id "${MARK_IDS[MARK_INDEX]}"; then
+            MARK_NAME=${MARK_ROWS[MARK_INDEX]%%$'\t'*}
+            notify "Could not jump to mark $MARK_NAME. Its window may have closed." 5000
+            BACK_TO_SEARCH=yes
+        fi
         ;;
 
     *Keybindings*)
@@ -2102,7 +2175,8 @@ PY
                 grep -E '^Host ' ~/.ssh/config 2>/dev/null |
                 awk '{print $2}' |
                 grep -v '[*?!]' |
-                rofi_menu "SSH to" -multi-select -no-custom
+                rofi_menu "SSH to" -multi-select -no-custom \
+                    -mesg 'Shift+Enter: mark multiple · Enter: choose hosts · Esc: Search'
             ) || break
             [[ -n "$SELECTED" ]] || break
             ACTION=$(select_action ssh) || {
@@ -2121,36 +2195,8 @@ PY
         ;;
 
     *Stop\ processes*)
-        SELECTED_PIDS=''
-        while true; do
-            SELECTED_PIDS=$(
-                ps axww --no-headers -o pid,cmd |
-                rofi_menu "Kill process" -multi-select -no-custom |
-                awk '{print $1}'
-            ) || break
-            [[ -n "$SELECTED_PIDS" ]] || break
-            COUNT=$(printf '%s\n' "$SELECTED_PIDS" | grep -c .)
-            SIGNAL=$(
-                printf '%s\n' "Cancel" "Stop normally (SIGTERM)" "Force stop (SIGKILL)" |
-                rofi_menu "Stop $COUNT process(es)?" -auto-select -no-custom \
-                    -mesg 'Normal stop lets apps clean up; force stop ends them immediately'
-            ) || {
-                global_back_requested && break
-                continue
-            }
-            case "$SIGNAL" in
-                'Stop normally (SIGTERM)')
-                    printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -TERM
-                    break
-                    ;;
-                'Force stop (SIGKILL)')
-                    printf '%s\n' "$SELECTED_PIDS" | xargs -r kill -KILL
-                    break
-                    ;;
-            esac
-        done
-        [[ -z "$SELECTED_PIDS" ]] && BACK_TO_SEARCH=yes
-        global_back_requested && BACK_TO_SEARCH=yes
+        "$(dirname -- "$SCRIPT_PATH")/i3_process_picker.sh" all
+        BACK_TO_SEARCH=yes
         ;;
 
     *)

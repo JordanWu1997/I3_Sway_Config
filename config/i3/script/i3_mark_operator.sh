@@ -26,6 +26,47 @@ mark_rofi () {
 
     rofi -monitor "$monitor" "$@" -theme-str "window { width: ${menu_width}px; }"
 }
+
+snapshot_focused_border () {
+    i3-msg -t get_tree | jq -er '
+        first(.. | objects | select(.focused? == true and .window? != null))
+        | [.id, .border, .current_border_width] | @tsv
+    '
+}
+
+restore_window_border () {
+    local id style width
+    IFS=$'\t' read -r id style width <<< "$1"
+    [[ $id =~ ^[0-9]+$ && $style =~ ^(normal|pixel|none)$ && $width =~ ^[0-9]+$ ]] || return 1
+    if [[ $style == none ]]; then
+        i3-msg -q "[con_id=$id] border none" >/dev/null
+    else
+        i3-msg -q "[con_id=$id] border $style $width" >/dev/null
+    fi
+}
+
+# Hide only the originally focused window's border while the fullscreen mark
+# chooser is open. Restore it even on Escape or a failed Rofi invocation.
+borderless_mark_rofi () (
+    local border id
+    border=$(snapshot_focused_border) || return 1
+    IFS=$'\t' read -r id _ <<< "$border"
+
+    trap 'restore_window_border "$border"' EXIT
+    i3-msg -q "[con_id=$id] border pixel 0" >/dev/null || return 1
+    mark_rofi "$@"
+)
+
+with_mark_titlebars () (
+    local border id width
+    border=$(snapshot_focused_border) || return 1
+    IFS=$'\t' read -r id _ <<< "$border"
+    width=$(awk '$1 == "set" && $2 == "$default_border_width" {print $3; exit}' "$HOME/.config/i3/config")
+    [[ $width =~ ^[0-9]+$ ]] || return 1
+    trap 'restore_window_border "$border"' EXIT
+    i3-msg -q "[con_id=$id] border normal $width" >/dev/null || return 1
+    mark_operation "$@"
+)
 # Automark marks
 #ALL_AUTOMARK_LIST=(\
     #1 2 3 4 5 6 7 8 9 0 \
@@ -139,7 +180,7 @@ mark_operation () {
             mark_title="$(i3-msg -t get_tree | jq '.. | objects | .name,.marks' | \
                 command grep -x '^\[$' -A1 -B1 | command grep -vx '^\[$' | tr -d '\n' | \
                 sed 's/\"\,/\"/g' | sed 's/--/\n/g' | awk -F '  ' '{print $2,$1}' | \
-                mark_rofi -dmenu -sort -auto-select -p 'Goto Window [Mark]')"
+                borderless_mark_rofi -dmenu -sort -auto-select -p 'Goto Window [Mark]')"
             mark_mark=$(echo $mark_title | awk '{print $1}' | cut -d',' -f1)
             if [[ -z ${mark_mark} ]]; then
                 return
@@ -174,7 +215,7 @@ mark_operation () {
             mark_title="$(i3-msg -t get_tree | jq '.. | objects | .name,.marks' | \
                 command grep -x '^\[$' -A1 -B1 | command grep -vx '^\[$' | tr -d '\n' | \
                 sed 's/\"\,/\"/g' | sed 's/--/\n/g' | awk -F '  ' '{print $2,$1}' | \
-                mark_rofi -dmenu -sort -auto-select -p 'Swap with Window [Mark]')"
+                borderless_mark_rofi -dmenu -sort -auto-select -p 'Swap with Window [Mark]')"
             mark_mark=$(echo $mark_title | awk '{print $1}' | cut -d',' -f1)
             if [[ -z ${mark_mark} ]]; then
                 return
@@ -196,20 +237,8 @@ mark_operation () {
 }
 
 # Main
-if [ $4 == 'title_on' ]; then
-    # Get current titlebar/border setup
-    DEFAULT_WIDTH=$(awk '$0~/default_border_width/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-    DEFAULT_STYLE=$(awk '$0~/default_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-    DEFAULT_FLOATING_STYLE=$(awk '$0~/default_floating_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-    # Show titlebar
-    i3-msg [con_mark="^.*"] border normal $DEFAULT_WIDTH
-    # Operation with mark
-    mark_operation $1 $2 $3
-    # Restore defaults
-    i3-msg "[all] border $DEFAULT_STYLE $DEFAULT_WIDTH"
-    i3-msg "[floating] border $DEFAULT_FLOATING_STYLE $DEFAULT_WIDTH"
-    #i3-msg "[tiling_from='user'] border $DEFAULT_STYLE $DEFAULT_WIDTH"
+if [[ ${4:-} == title_on ]]; then
+    with_mark_titlebars "$1" "$2" "$3"
 else
-    # Do not show titlebar for all windows
-    mark_operation $1 $2 $3
+    mark_operation "$1" "$2" "$3"
 fi

@@ -22,36 +22,37 @@ show_help_message () {
     echo "  [GUI]: open flameshot GUI"
     echo ""
     echo "TITLEBAR_BORDER_OPTION"
-    echo "  [hide]: hide titlebar and border temporarily"
+    echo "  [keep]: include titlebar and border (default)"
+    echo "  [hide]: exclude titlebar and border for window captures; hide temporarily for screen captures"
+}
+
+window_region () {
+    local window_id=$1 geometry
+    geometry=$(i3-msg -t get_tree | jq -er --arg mode "$2" --argjson wid "$window_id" '
+        first(.. | objects | select(.window? != null and
+            (if $wid == 0 then .focused? == true else .window == $wid end))) as $window
+        | (if $mode == "hide" then $window.window_rect else $window.rect end) as $rect
+        | [($window.rect.x + (if $mode == "hide" then $rect.x else 0 end)),
+           ($window.rect.y + (if $mode == "hide" then $rect.y else 0 end)),
+           $rect.width, $rect.height]
+        | select(.[2] > 0 and .[3] > 0)
+        | @tsv
+    ') || return 1
+
+    read -r X Y WIDTH HEIGHT <<< "$geometry"
+    printf -v REGION '%dx%d%+d%+d' "$WIDTH" "$HEIGHT" "$X" "$Y"
 }
 
 select_region () {
     case "$1" in
         "active_window")
-            # Get active window geometry
-            eval $(xdotool getactivewindow getwindowgeometry --shell)
-            # MINUS shadow area
-            WIDTH=$((WIDTH - FULLWIDTH))
-            Y=$((Y + HALFWIDTH))
-            HEIGHT=$((HEIGHT - FULLHEIGHT))
-            X=$((X + HALFHEIGHT))
-            # MINUS border width
-            CURRENT_WD_BORDER_WIDTH=$(i3-msg -t get_tree | jq '.. | select(.focused? == true) | .current_border_width')
-            Y=$((Y - CURRENT_WD_BORDER_WIDTH))
-            X=$((X - CURRENT_WD_BORDER_WIDTH))
-            # Region
-            REGION="${WIDTH}x${HEIGHT}+${X}+${Y}"
+            window_region 0 "${2:-keep}" || return 1
             ;;
         "select_window")
-            # Let the user select a window and get its geometry
+            # Resolve the clicked X11 window to its i3 container.
             SELECTED_WINDOW_ID=$(xdotool selectwindow) || return 1
-            eval "$(xdotool getwindowgeometry --shell "$SELECTED_WINDOW_ID")" || return 1
-            # MINUS border width
-            CURRENT_WD_BORDER_WIDTH=$(i3-msg -t get_tree | jq -r --argjson wid "$SELECTED_WINDOW_ID" 'first(.. | objects | select(.window? == $wid) | .current_border_width) // 0')
-            Y=$((Y - CURRENT_WD_BORDER_WIDTH))
-            X=$((X - CURRENT_WD_BORDER_WIDTH))
-            # Region
-            REGION="${WIDTH}x${HEIGHT}+${X}+${Y}"
+            [[ $SELECTED_WINDOW_ID =~ ^[0-9]+$ ]] || return 1
+            window_region "$SELECTED_WINDOW_ID" "${2:-keep}" || return 1
             ;;
         "current_screen")
             # Get current screen
@@ -72,10 +73,27 @@ select_region () {
     esac
 }
 
+capture_description () {
+    case $1 in
+        active_window) printf 'Active window' ;;
+        select_window) printf 'Selected window' ;;
+        current_screen) printf 'Current screen' ;;
+        full) printf 'All screens' ;;
+        GUI) printf 'Interactive region' ;;
+    esac
+}
+
+capture_notice () {
+    command -v notify-send >/dev/null || return 0
+    notify-send -a 'i3 Screenshot' -u "$1" -t 3500 \
+        --icon="$HOME/.config/i3/share/64x64/picture.png" "$2" "$3" || true
+}
+
 main () {
+    local selection_failed=0 description decoration
 
     # Hide titlebar and border temporarily
-    if [[ $2 == 'hide' ]]; then
+    if [[ $2 == 'hide' && $1 != active_window && $1 != select_window ]]; then
         i3-msg [con_mark="^.*"] border pixel 0
     fi
 
@@ -88,7 +106,7 @@ main () {
 
     # A cancelled window selection must not open a second screenshot prompt.
     SCREENSHOT_STATUS=0
-    if select_region "$1"; then
+    if select_region "$1" "$2"; then
         if [[ -z "${REGION}" ]]; then
             flameshot gui -p "$HOME/Pictures"
         elif [[ "${REGION}" == 'full' ]]; then
@@ -99,6 +117,7 @@ main () {
         SCREENSHOT_STATUS=$?
     else
         SCREENSHOT_STATUS=1
+        selection_failed=1
     fi
 
     if [[ "${FLASHFOCUS_ON}" == 1 ]]; then
@@ -106,13 +125,31 @@ main () {
     fi
 
     # Restore titlebar/border to defaults
-    if [[ $2 == 'hide' ]]; then
+    if [[ $2 == 'hide' && $1 != active_window && $1 != select_window ]]; then
         DEFAULT_WIDTH=$(awk '$0~/default_border_width/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
         DEFAULT_STYLE=$(awk '$0~/default_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
         DEFAULT_FLOATING_STYLE=$(awk '$0~/default_floating_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
         i3-msg "[all] border ${DEFAULT_STYLE} ${DEFAULT_WIDTH}; \
                 [floating] border ${DEFAULT_FLOATING_STYLE} ${DEFAULT_WIDTH}; \
                 [tiling_from='user'] border ${DEFAULT_STYLE} ${DEFAULT_WIDTH}"
+    fi
+
+    description=$(capture_description "$1")
+    decoration='window borders left unchanged'
+    if [[ $1 == active_window || $1 == select_window ]]; then
+        decoration='visible titlebar and border included'
+        [[ $2 == hide ]] && decoration='titlebar and border excluded'
+    elif [[ $2 == hide ]]; then
+        decoration='marked-window borders temporarily hidden and restored'
+    fi
+    if [[ $SCREENSHOT_STATUS == 0 ]]; then
+        capture_notice low 'Screenshot complete' "$description · $decoration. Flameshot finished the capture."
+    elif [[ $selection_failed == 1 && $1 == select_window ]]; then
+        capture_notice low 'Screenshot not captured' 'Window selection ended; no capture was started.'
+    elif [[ $selection_failed == 1 ]]; then
+        capture_notice normal 'Screenshot not captured' "Could not find the $description capture region."
+    else
+        capture_notice normal 'Screenshot not captured' "$description capture was cancelled or Flameshot failed."
     fi
 
     return "$SCREENSHOT_STATUS"

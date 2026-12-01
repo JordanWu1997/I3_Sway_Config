@@ -34,6 +34,13 @@ snapshot_focused_border () {
     '
 }
 
+snapshot_marked_borders () {
+    i3-msg -t get_tree | jq -er '
+        [.. | objects | select(.window? != null and ((.marks? // []) | length > 0))
+         | [.id, .border, .current_border_width] | @tsv] | join("\n")
+    '
+}
+
 restore_window_border () {
     local id style width
     IFS=$'\t' read -r id style width <<< "$1"
@@ -43,6 +50,13 @@ restore_window_border () {
     else
         i3-msg -q "[con_id=$id] border $style $width" >/dev/null
     fi
+}
+
+restore_marked_borders () {
+    local border
+    while IFS= read -r border; do
+        [[ -n $border ]] && restore_window_border "$border"
+    done <<< "$1"
 }
 
 # Hide only the originally focused window's border while the fullscreen mark
@@ -58,13 +72,16 @@ borderless_mark_rofi () (
 )
 
 with_mark_titlebars () (
-    local border id width
-    border=$(snapshot_focused_border) || return 1
-    IFS=$'\t' read -r id _ <<< "$border"
+    local borders border id width
+    borders=$(snapshot_marked_borders) || return 1
     width=$(awk '$1 == "set" && $2 == "$default_border_width" {print $3; exit}' "$HOME/.config/i3/config")
     [[ $width =~ ^[0-9]+$ ]] || return 1
-    trap 'restore_window_border "$border"' EXIT
-    i3-msg -q "[con_id=$id] border normal $width" >/dev/null || return 1
+    trap 'restore_marked_borders "$borders"' EXIT
+    while IFS= read -r border; do
+        [[ -n $border ]] || continue
+        IFS=$'\t' read -r id _ <<< "$border"
+        i3-msg -q "[con_id=$id] border normal $width" >/dev/null || return 1
+    done <<< "$borders"
     mark_operation "$@"
 )
 # Automark marks

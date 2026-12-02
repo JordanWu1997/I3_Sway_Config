@@ -363,8 +363,6 @@ Note: the term "window" used in this configuration actually refers to "container
       - Map keys for non-HHKB, HHKB, TEX Shinobi keyboards, tune repeat key speed
     - __KDE Connect Mode (`[Shift]` + `[k]`)__
       - KDE Connect pointer daemon
-    - __Miscellaneous Toolkit Mode (`[t]`)__
-      - Collection of tools
 - __Display Mode (`[Winkey]` + `[Shift]` + `[x]`)__
   - Modify display configuration, e.g. position, mode, primary, rotation etc.
     - __Preset Mode__ (`[p]`)

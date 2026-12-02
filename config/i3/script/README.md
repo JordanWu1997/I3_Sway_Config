@@ -36,6 +36,23 @@ Other desktop notifications are left alone. No startup notification is sent; a
 desktop notification with the file path and duration appears after FFmpeg exits.
 Use `stop` to let FFmpeg finalize the MP4.
 
+## Cursor size in i3
+
+In Mouse → Cursor preferences, press `9` to increase or `0` to decrease the
+cursor size through 16, 24, 32, 48, 64, 80, 96, 112, and 128 pixels. The same
+operations are available as
+`i3_cursor_operator.sh increase_cursor_size`, `decrease_cursor_size`, and
+`set_cursor_size SIZE`; `cursor_size_status` prints the current size. Changes
+update `~/.Xresources` and the active xsettingsd config for future sessions.
+For sizes missing from the current theme, the helper creates a scaled copy in
+`~/.icons` and selects it. The script refreshes X resources and the root cursor
+in the current session. It also replaces existing named X11 cursors through XFixes; a running
+xsettingsd receives the new GTK cursor setting immediately.
+This live update needs Python 3, libXcursor, and libXfixes. Cursors without
+XFixes names, and some applications that cache their own cursor images, may
+still need the application reopened. Scaled copies use nearest-neighbor pixels,
+so large sizes may look less smooth than sizes supplied by the original theme.
+
 - Source code from
     - https://github.com/lincheney/i3-automark/blob/master/i3-automark.py (I rename it to `i3_automark_daemon.py` and create a simplified version called `i3_automark.py`)
         - Add more preset marks

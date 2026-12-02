@@ -38,7 +38,7 @@ Use `stop` to let FFmpeg finalize the MP4.
 
 ## Cursor size in i3
 
-In Mouse → Cursor preferences, press `9` to increase or `0` to decrease the
+In Mouse → Cursor preferences, press `+` to increase or `-` to decrease the
 cursor size through 16, 24, 32, 48, 64, 80, 96, 112, and 128 pixels. The same
 operations are available as
 `i3_cursor_operator.sh increase_cursor_size`, `decrease_cursor_size`, and

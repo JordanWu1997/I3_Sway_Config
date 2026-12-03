@@ -83,15 +83,9 @@ cursor_theme_name () {
     printf '%s\n' "$theme"
 }
 
+# left_ptr of the theme, following inherited themes and "default" like X does
 cursor_theme_file () {
-    local theme=$1 base
-    for base in "$HOME/.icons" "$HOME/.local/share/icons" /usr/local/share/icons /usr/share/icons; do
-        if [[ -f $base/$theme/cursors/left_ptr ]]; then
-            printf '%s\n' "$base/$theme/cursors/left_ptr"
-            return 0
-        fi
-    done
-    return 1
+    python3 "$CURSOR_RESIZE_HELPER" --cursor-file "$1" 2>/dev/null
 }
 
 set_cursor_size () {

@@ -66,27 +66,31 @@ def available_sizes(cursor_file: Path) -> list[int]:
 
 
 def find_cursor_file(theme: str, name: str) -> Path | None:
-    pending = [theme]
+    # Like libXcursor: the theme and what it inherits, then the "default" theme.
+    # Some themes are icon-only (Adwaita on Ubuntu 22.04 has no cursors), yet X
+    # still shows the cursors of "default" for them.
     visited = set()
-    while pending:
-        current = pending.pop(0)
-        if current in visited:
-            continue
-        visited.add(current)
-        for base in cursor_paths():
-            theme_dir = base / current
-            candidate = theme_dir / "cursors" / name
-            if candidate.is_file():
-                return candidate
-            index = theme_dir / "index.theme"
-            if index.is_file():
-                config = configparser.ConfigParser(interpolation=None)
-                try:
-                    config.read(index)
-                    inherited = config.get("Icon Theme", "Inherits", fallback="")
-                except configparser.Error:
-                    inherited = ""
-                pending.extend(item.strip() for item in inherited.split(",") if item.strip())
+    for start in (theme, "default"):
+        pending = [start]
+        while pending:
+            current = pending.pop(0)
+            if current in visited:
+                continue
+            visited.add(current)
+            for base in cursor_paths():
+                theme_dir = base / current
+                candidate = theme_dir / "cursors" / name
+                if candidate.is_file():
+                    return candidate
+                index = theme_dir / "index.theme"
+                if index.is_file():
+                    config = configparser.ConfigParser(interpolation=None)
+                    try:
+                        config.read(index)
+                        inherited = config.get("Icon Theme", "Inherits", fallback="")
+                    except configparser.Error:
+                        inherited = ""
+                    pending.extend(item.strip() for item in inherited.split(",") if item.strip())
     return None
 
 
@@ -249,11 +253,19 @@ if __name__ == "__main__":
         if len(sys.argv) == 4 and sys.argv[1] == "--ensure-theme":
             print(ensure_theme(sys.argv[2], int(sys.argv[3])))
             sys.exit(0)
+        if len(sys.argv) == 3 and sys.argv[1] == "--cursor-file":
+            cursor_file = find_cursor_file(sys.argv[2], "left_ptr")
+            if cursor_file is None:
+                raise RuntimeError(f"No left_ptr cursor for theme {sys.argv[2]!r}")
+            print(cursor_file)
+            sys.exit(0)
         if len(sys.argv) == 3 and sys.argv[1] == "--sizes":
             print(" ".join(str(size) for size in available_sizes(Path(sys.argv[2]))))
             sys.exit(0)
         if len(sys.argv) != 3:
-            raise ValueError("Usage: i3_resize_cursor.py SIZE THEME | --sizes CURSOR_FILE")
+            raise ValueError(
+                "Usage: i3_resize_cursor.py SIZE THEME | --sizes CURSOR_FILE | --cursor-file THEME"
+            )
         size_arg = int(sys.argv[1])
         if not 16 <= size_arg <= 128:
             raise ValueError("Cursor size must be between 16 and 128 pixels")

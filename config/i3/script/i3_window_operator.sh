@@ -3,18 +3,82 @@
 WINDOW_ROFI_CONFIG="$HOME/.config/rofi/config_i3window.rasi"
 ICON="$HOME/.config/i3/share/64x64/window.png"
 
-window_rofi () {
-    local output_width window_width window_height window_size menu_width=760
+# "id style width" of the target window (X window id $1), or the focused window
+_window_border_snapshot () {
+    i3-msg -t get_tree | jq -er --arg wid "${1:-}" '
+        first(.. | objects | select(.window? != null
+            and (if $wid == "" then .focused? == true else (.window | tostring) == $wid end)))
+        | [.id, .border, .current_border_width] | @tsv
+    '
+}
+
+_window_border_restore () {
+    local id style width
+    IFS=$'\t' read -r id style width <<< "$1"
+    [[ $id =~ ^[0-9]+$ && $style =~ ^(normal|pixel|none)$ && $width =~ ^[0-9]+$ ]] || return 1
+    if [[ $style == none ]]; then
+        i3-msg -q "[con_id=$id] border none" >/dev/null
+    else
+        i3-msg -q "[con_id=$id] border $style $width" >/dev/null
+    fi
+}
+
+# Like the mark chooser (i3_mark_operator.sh show_then_goto): hide the target
+# window's border and titlebar until the menu closes, also on Escape or a failed
+# Rofi invocation. Run in window_rofi's subshell, so the EXIT trap fires when the
+# menu is done.
+_window_hide_border_until_exit () {
+    local border id
+    border=$(_window_border_snapshot "${rofi_target_id:-}") || return 0
+    IFS=$'\t' read -r id _ <<< "$border"
+    trap "_window_border_restore '$border'" EXIT
+    i3-msg -q "[con_id=$id] border pixel 0" >/dev/null
+}
+
+# Subshell: the border restore trap ends with the menu
+window_rofi () (
+    _window_rofi_show "$@"
+)
+
+# Single-value prompts (top-left X/Y, width, height) show no list, so they need
+# far less room and smaller windows still get the full-window cover. The input
+# sits in the middle of the cover, without the list and its scrollbar.
+# WINDOW_ROFI_LAYOUT: list (default, preset menus) | prompt (input line only) |
+#   guided (input, hint text and the one "Keep current" row)
+window_rofi_prompt () {
+    WINDOW_ROFI_LAYOUT=prompt window_rofi "$@"
+}
+
+_window_rofi_show () {
+    local output_size output_width window_width window_height window_size
+    # Smallest window the menu covers (also the pop-up width)
+    local menu_width=760 menu_height=420 pad_x pad_y theme children layout_theme=
+    # Pop-up width; prompts get more than their minimum so typed input stays visible
+    local popup_width=
     local -a placement_args=(-monitor -2)
 
+    output_size=$(i3-msg -t get_workspaces 2>/dev/null |
+        jq -r '.[] | select(.focused) | .rect | "\(.width) \(.height)"' 2>/dev/null)
+    read -r output_width _ <<< "$output_size"
+    case ${WINDOW_ROFI_LAYOUT:-list} in
+        prompt)
+            menu_width=360; menu_height=80; popup_width=560
+            children='inputbar'
+            ;;
+        guided)
+            menu_width=480; menu_height=200; popup_width=640
+            children='inputbar, message, listview'
+            layout_theme='listview { lines: 1; fixed-height: true; expand: false; scrollbar: false; }'
+            ;;
+    esac
+    popup_width=${popup_width:-$menu_width}
     # Keep the menu within the focused output on narrow displays.
-    output_width=$(i3-msg -t get_workspaces 2>/dev/null |
-        jq -r '.[] | select(.focused) | .rect.width' 2>/dev/null)
-    if [[ $output_width =~ ^[0-9]+$ ]] && (( output_width > 48 && output_width - 48 < menu_width )); then
-        menu_width=$((output_width - 48))
+    if [[ $output_width =~ ^[0-9]+$ ]] && (( output_width > 48 )); then
+        (( output_width - 48 < menu_width )) && menu_width=$((output_width - 48))
+        (( output_width - 48 < popup_width )) && popup_width=$((output_width - 48))
     fi
 
-    # Fall back to the focused display if the window cannot contain the menu.
+    # Cover the target window (or the focused one), like the mark chooser.
     if [[ ${rofi_target_id:-} =~ ^[0-9]+$ ]]; then
         placement_args=(-w "$rofi_target_id")
         window_size=$(i3-msg -t get_tree 2>/dev/null |
@@ -24,15 +88,36 @@ window_rofi () {
             jq -r 'first(.. | objects | select(.focused? == true and .rect? != null) | .rect | "\(.width) \(.height)") // empty' 2>/dev/null)
     fi
     read -r window_width window_height <<< "$window_size"
+    # The window cannot contain the menu: centered pop-up on the focused display,
+    # as in the mark chooser.
     if [[ ! $window_width =~ ^[0-9]+$ || ! $window_height =~ ^[0-9]+$ ]] ||
-        (( window_width < menu_width || window_height < 420 )); then
+        (( window_width < menu_width || window_height < menu_height )); then
         placement_args=(-monitor -4)
+        theme="window { width: ${popup_width}px; }"
+        [[ -n ${children:-} ]] && theme+=" mainbox { children: [ ${children} ]; } ${layout_theme}"
+    elif [[ -n ${children:-} ]]; then
+        # Prompt: cover the whole window; the dummy spacers centre the input vertically
+        pad_x=$(( window_width * 16 / 100 ))
+        (( window_width - 2 * pad_x < menu_width )) && pad_x=$(( (window_width - menu_width) / 2 ))
+        theme="window { fullscreen: true; padding: 0px ${pad_x}px; }"
+        theme+=" mainbox { children: [ dummy, ${children}, dummy ]; } ${layout_theme}"
+        _window_hide_border_until_exit
+    else
+        # Padding around the menu as in the default config (16% sides, 28% top/bottom),
+        # reduced when needed so the menu keeps at least menu_width x menu_height.
+        pad_x=$(( window_width * 16 / 100 ))
+        (( window_width - 2 * pad_x < menu_width )) && pad_x=$(( (window_width - menu_width) / 2 ))
+        pad_y=$(( window_height * 28 / 100 ))
+        (( window_height - 2 * pad_y < menu_height )) && pad_y=$(( (window_height - menu_height) / 2 ))
+        theme="window { fullscreen: true; padding: ${pad_y}px ${pad_x}px; }"
+        # Only the full-window cover hides the border; the pop-up leaves it alone
+        _window_hide_border_until_exit
     fi
 
     if [[ -f $WINDOW_ROFI_CONFIG ]]; then
-        rofi -config "$WINDOW_ROFI_CONFIG" "${placement_args[@]}" "$@" -theme-str "window { width: ${menu_width}px; }"
+        rofi -config "$WINDOW_ROFI_CONFIG" "${placement_args[@]}" "$@" -theme-str "$theme"
     else
-        rofi "${placement_args[@]}" "$@" -theme-str "window { width: ${menu_width}px; }"
+        rofi "${placement_args[@]}" "$@" -theme-str "$theme"
     fi
 }
 
@@ -103,7 +188,7 @@ resize_to_input () {
 
     # INPUT_WIDTH
     if [[ ${FLOATING_STATUS} == '"user_on"' ]] || [[ $(echo "(${WIDTH} - ${WINDOW_WIDTH}) >= ${THRESHOLD}" | bc -l) == "1" ]]; then
-        INPUT_WIDTH=$(window_rofi -dmenu -p "Set WD width to")
+        INPUT_WIDTH=$(window_rofi_prompt -dmenu -p "Set WD width to")
         if [[ -n ${INPUT_WIDTH} ]]; then
             INPUT_WIDTH=$(_floating_coordinate_to_absolute "${INPUT_WIDTH}" 0 "${WIDTH}") || return 1
         fi
@@ -112,7 +197,7 @@ resize_to_input () {
 
     # INPUT_HEIGHT
     if [[ ${FLOATING_STATUS} == '"user_on"' ]] || [[ $(echo "(${HEIGHT} - ${WINDOW_HEIGHT}) >= ${THRESHOLD}" | bc -l) == "1" ]]; then
-        INPUT_HEIGHT=$(window_rofi -dmenu -p "Set WD height to")
+        INPUT_HEIGHT=$(window_rofi_prompt -dmenu -p "Set WD height to")
         if [[ -n ${INPUT_HEIGHT} ]]; then
             INPUT_HEIGHT=$(_floating_coordinate_to_absolute "${INPUT_HEIGHT}" 0 "${HEIGHT}") || return 1
         fi
@@ -163,8 +248,8 @@ move_floating_to_input () {
     )
 
     # Empty input keeps the current coordinate exactly unchanged.
-    INPUT_X=$(window_rofi -dmenu -p "Set WD Top-Left X to") || return 0
-    INPUT_Y=$(window_rofi -dmenu -p "Set WD Top-Left Y to") || return 0
+    INPUT_X=$(window_rofi_prompt -dmenu -p "Set WD Top-Left X to") || return 0
+    INPUT_Y=$(window_rofi_prompt -dmenu -p "Set WD Top-Left Y to") || return 0
     TARGET_X=${WIN_X}
     TARGET_Y=${WIN_Y}
 
@@ -264,7 +349,8 @@ _window_geometry_ask () {
         rofi_error=$(mktemp) || return 1
         # A real row keeps the normal Rofi list and input widgets active.
         # Selecting it preserves the current dimension; typing still works.
-        value=$(printf '%s\n' "$keep_choice" | window_rofi -dmenu -p "$label" \
+        value=$(printf '%s\n' "$keep_choice" | \
+            WINDOW_ROFI_LAYOUT=guided window_rofi -dmenu -p "$label" \
             -mesg "Enter pixels, a fraction (1/2), or a percentage (50%)." \
             2>"$rofi_error")
         rofi_status=$?

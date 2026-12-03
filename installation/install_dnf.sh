@@ -276,7 +276,8 @@ desc_xwindow_tool_packages () {
     echo "-- Display manager: xrandr, arandr"
     echo "-- Window controller: wmctrl"
     echo "-- Screen: xbacklight, redshift, i3lock, xss-lock, xcolor"
-    echo "-- Mouse: imwheel, libinput, unclutter-xfixes, warpd"
+    echo "-- Mouse: imwheel, libinput, unclutter-xfixes, warpd, xzoom (magnifier)"
+    echo "-- GTK settings: xsettingsd (live theme/cursor changes for GTK apps)"
     echo "-- Keyboard: xdotool, xset, numlockx, screenkey"
     echo "-- System monitor: conky"
     echo "-- Touchpad: libinput-gestures"
@@ -293,6 +294,10 @@ install_xwindow_tool_packages () {
     cargo install xcolor
     # Mouse: imwheel, libinput, unclutter-xfixes
     sudo dnf install -y imwheel libinput unclutter-xfixes
+    # Mouse mode Shift+m magnifier: xzoom (own line: a missing package must not stop the others)
+    sudo dnf install -y xzoom
+    # GTK settings daemon (started by i3_startup.config, reloaded by i3_cursor_operator.sh)
+    sudo dnf install -y xsettingsd
     # Keyboard: xdotool, xset, numlockx, screenkey
     sudo dnf install -y xdotool xset numlockx screenkey
     # System monitor: conky

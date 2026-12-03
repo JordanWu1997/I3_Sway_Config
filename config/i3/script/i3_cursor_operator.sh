@@ -13,6 +13,7 @@ CURSOR_RESIZE_HELPER="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/i3_r
 CURSOR_SIZE_MIN=16
 CURSOR_SIZE_MAX=128
 CURSOR_SIZE_CHOICES=(16 24 32 48 64 80 96 112 128)
+source "$(dirname "$(readlink -f "$0")")/i3_session_env.sh"
 
 show_wrong_usage_message () {
     echo "Wrong Usage:"
@@ -40,21 +41,38 @@ show_help_message () {
     echo "  [cursor_size_status]: show the configured cursor size"
 }
 
+unclutter_running () {
+    [[ -n ${DISPLAY:-} ]] && [[ -n $(i3_session_proc_pids -x unclutter) ]]
+}
+
 start_unclutter () {
-    local help_output
+    local help_output display_key runtime_dir lockfile status
+    unclutter_running && return 0
     command -v unclutter >/dev/null 2>&1 || {
         printf 'unclutter is not installed.\n' >&2
         return 1
     }
+    command -v flock >/dev/null 2>&1 || {
+        printf 'flock (util-linux) is required to start unclutter once per display.\n' >&2
+        return 1
+    }
+    display_key=${DISPLAY:-unknown}
+    display_key=${display_key//[^[:alnum:]]/_}
+    runtime_dir=${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}
+    mkdir -p -- "$runtime_dir" || return 1
+    lockfile="$runtime_dir/i3-unclutter-$display_key.lock"
     help_output=$(unclutter --help 2>&1) || true
     if [[ $help_output == *--timeout* ]]; then
-        exec unclutter --timeout "$TIMEOUT" --start-hidden
+        flock -n -E 200 "$lockfile" unclutter --timeout "$TIMEOUT" --start-hidden
     elif [[ $help_output == *-idle* ]]; then
-        exec unclutter -idle "$TIMEOUT"
+        flock -n -E 200 "$lockfile" unclutter -idle "$TIMEOUT"
     else
         printf 'Could not identify the installed unclutter options.\n' >&2
         return 1
     fi
+    status=$?
+    [[ $status == 200 ]] && return 0
+    return "$status"
 }
 
 set_unclutter_startup () {
@@ -265,12 +283,16 @@ cursor_operation () {
             start_unclutter
             ;;
         "enable_unclutter")
+            if unclutter_running; then
+                notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Already running' --icon="$ICON"
+                return 0
+            fi
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Starting' --icon="$ICON"
             start_unclutter
             ;;
         "disable_unclutter")
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Stopping' --icon="$ICON"
-            killall unclutter
+            i3_session_kill i3_session_proc_pids -x unclutter
             ;;
         "set_unclutter_as_default")
             set_unclutter_startup enabled || return 1

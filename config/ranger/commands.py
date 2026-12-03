@@ -11,12 +11,44 @@ from __future__ import (absolute_import, division, print_function)
 
 # You can import any python module as needed.
 import os
+import shutil
+import subprocess
 
 # You always need to import ranger.api.commands here to get the Command class:
 from ranger.api.commands import Command
+from ranger.config.commands import yank as RangerYank
 
-# udisk menu for ranger
-from plugins.ranger_udisk_menu.mounter import mount
+
+class yank(RangerYank):
+    """Copy yanked paths with the clipboard tool for the active display."""
+
+    def execute(self):
+        mode = self.modes[self.arg(1)]
+        contents = "\n".join(self.get_selection_attr(mode))
+
+        if os.environ.get('WAYLAND_DISPLAY'):
+            backends = [('wl-copy', [['wl-copy']])]
+        else:
+            backends = []
+        if os.environ.get('DISPLAY'):
+            backends.extend([
+                ('xclip', [['xclip'], ['xclip', '-selection', 'clipboard']]),
+                ('xsel', [['xsel'], ['xsel', '-b']]),
+            ])
+
+        for executable, commands in backends:
+            if not shutil.which(executable):
+                continue
+            try:
+                for command in commands:
+                    subprocess.run(command, input=contents, text=True, check=True,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   timeout=5)
+                return
+            except (OSError, subprocess.CalledProcessError,
+                    subprocess.TimeoutExpired):
+                continue
+        self.fm.notify('No working clipboard tool for this session', bad=True)
 
 
 # Any class that is a subclass of "Command" will be integrated into ranger as a

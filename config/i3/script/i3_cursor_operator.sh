@@ -5,10 +5,8 @@ WINDOW_CONFIG="$HOME/.config/i3/config.d/i3_window.config"
 BINDKEY_CONFIG="$HOME/.config/i3/config.d/i3_bindkey.config"
 CUSTOM_CONFIG="$HOME/.config/i3/config.d/i3_custom.config"
 MODE_CONFIG="$HOME/.config/i3/config.d/i3_mode.config"
-COL_UNCLUTTER=$(awk '$0~/exec --no-startup-id unclutter/ {print NR}' "$STARTUP_CONFIG" 2>/dev/null)
 COL_FOCUS=$(awk '$0~/focus_follows_mouse/ {print NR}' "$WINDOW_CONFIG" 2>/dev/null)
 COL_WARP=$(awk '$0~/mouse_warping/ {print NR}' "$WINDOW_CONFIG" 2>/dev/null)
-UNCLUTTER_OPTION="--start-hidden"
 TIMEOUT=3 # Unit: second
 ICON="$HOME/.config/i3/share/64x64/cursor.png"
 CURSOR_RESIZE_HELPER="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/i3_resize_cursor.py"
@@ -28,6 +26,7 @@ show_help_message () {
     echo "OPERATIONS"
     echo "  [enable_unclutter]: enable unclutter (cursor auto-hiding)"
     echo "  [disable_unclutter]: disable unclutter"
+    echo "  [start_unclutter]: start the installed unclutter variant"
     echo "  [set_unclutter_as_default]: enable unclutter as default"
     echo "  [set_no_unclutter_as_default]: disable unclutter as default"
     echo "  [enable_focus_follows_mouse]: set i3wm focus_follows_mouse to yes"
@@ -39,6 +38,34 @@ show_help_message () {
     echo "  [decrease_cursor_size]: use the previous size (16–128px)"
     echo "  [set_cursor_size SIZE]: set cursor size in pixels"
     echo "  [cursor_size_status]: show the configured cursor size"
+}
+
+start_unclutter () {
+    local help_output
+    command -v unclutter >/dev/null 2>&1 || {
+        printf 'unclutter is not installed.\n' >&2
+        return 1
+    }
+    help_output=$(unclutter --help 2>&1) || true
+    if [[ $help_output == *--timeout* ]]; then
+        exec unclutter --timeout "$TIMEOUT" --start-hidden
+    elif [[ $help_output == *-idle* ]]; then
+        exec unclutter -idle "$TIMEOUT"
+    else
+        printf 'Could not identify the installed unclutter options.\n' >&2
+        return 1
+    fi
+}
+
+set_unclutter_startup () {
+    local line='exec --no-startup-id $I3_SCRIPT/i3_cursor_operator.sh start_unclutter'
+    local replacement=$line
+    [[ $1 == enabled ]] || replacement="#$line"
+    if ! grep -Eq '^#?exec --no-startup-id \$I3_SCRIPT/i3_cursor_operator\.sh start_unclutter$' "$STARTUP_CONFIG"; then
+        printf 'Could not find the cursor auto-hide startup command in %s.\n' "$STARTUP_CONFIG" >&2
+        return 1
+    fi
+    sed -i -E "s|^#?exec --no-startup-id \\\$I3_SCRIPT/i3_cursor_operator\\.sh start_unclutter$|$replacement|" "$STARTUP_CONFIG"
 }
 
 current_cursor_size () {
@@ -234,23 +261,23 @@ move_cursor_inside_window () {
 
 cursor_operation () {
     case $1 in
+        "start_unclutter")
+            start_unclutter
+            ;;
         "enable_unclutter")
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Starting' --icon="$ICON"
-            #unclutter -idle ${TIMEOUT} # ${UNCLUTTER_OPTION}
-            unclutter -idle ${TIMEOUT} # ${UNCLUTTER_OPTION}
+            start_unclutter
             ;;
         "disable_unclutter")
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Stopping' --icon="$ICON"
             killall unclutter
             ;;
         "set_unclutter_as_default")
-            #sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
-            sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-idle ${TIMEOUT}/" "${STARTUP_CONFIG}" || return 1
+            set_unclutter_startup enabled || return 1
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Enabled at startup' --icon="$ICON"
             ;;
         "set_no_unclutter_as_default")
-            #sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
-            sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-idle ${TIMEOUT}/" "${STARTUP_CONFIG}" || return 1
+            set_unclutter_startup disabled || return 1
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Disabled at startup' --icon="$ICON"
             ;;
         "enable_focus_follows_mouse")

@@ -53,6 +53,10 @@ XFixes names, and some applications that cache their own cursor images, may
 still need the application reopened. Scaled copies use nearest-neighbor pixels,
 so large sizes may look less smooth than sizes supplied by the original theme.
 
+Cursor auto-hide uses the installed `unclutter` flags automatically: `-idle` for
+the classic Ubuntu package or `--timeout --start-hidden` for unclutter-xfixes.
+Cursor preference keys `3` and `4` toggle its startup command.
+
 - Source code from
     - https://github.com/lincheney/i3-automark/blob/master/i3-automark.py (I rename it to `i3_automark_daemon.py` and create a simplified version called `i3_automark.py`)
         - Add more preset marks

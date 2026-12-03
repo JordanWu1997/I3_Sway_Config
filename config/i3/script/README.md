@@ -37,6 +37,14 @@ recording errors show a notification, and a desktop notification with the file
 path and duration appears after FFmpeg exits.
 Use `stop` to let FFmpeg finalize the MP4.
 
+## LocalSend from Toolkit
+
+Toolkit → LocalSend opens `localsend-cli` in a floating terminal when the CLI is
+installed. Otherwise it opens a native LocalSend app or the installed Flatpak
+(`org.localsend.localsend_app`). If neither is available, it shows an error.
+The CLI and GUI are separate installs; the GUI can be installed with
+`flatpak install flathub org.localsend.localsend_app`.
+
 ## Cursor size in i3
 
 In Mouse → Cursor preferences, press `+` to increase or `-` to decrease the

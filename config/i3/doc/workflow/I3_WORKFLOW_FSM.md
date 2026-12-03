@@ -25,7 +25,7 @@ The sway configuration mirrors this workflow key for key. The differences are li
 | System status | Ctrl+Alt+S, then `s` | One read-only Rofi view with tabs **Devices · Session · Background**; ⚠ marks rows that need attention and the header names their tabs. Ctrl+Tab or Shift+←/→ switch tabs; Enter or Escape closes |
 | Notification history | Ctrl+Alt+N → `l` → `h` | Newest-first searchable Rofi list; Enter shows the full notification, Escape returns to the list, then closes it |
 | Caffeine | Ctrl+Alt+T, then Shift+C | `1`/`2` enable/disable now; `s` sets the startup default (`1`/`2`), Enter goes back to Caffeine |
-| Toolkit LocalSend | Ctrl+Alt+T, then `l` | Opens `localsend-cli` in a floating terminal; i3 returns to normal |
+| Toolkit LocalSend | Ctrl+Alt+T, then `l` | Opens `localsend-cli` in a floating terminal, or the installed LocalSend GUI; i3 returns to normal |
 | Ranger send | Ctrl+Alt+2 to open ranger, mark files if needed, then `,s` | LocalSend device picker runs in ranger's terminal; ranger redraws afterwards. A selected directory is archived before sending |
 | Ranger receive | In ranger, enter the destination directory, then `,r` | Temporary receiver with the current directory as destination; stop it or finish a transfer to return to ranger |
 | Omnisearch | Super+Backslash | One flat, two-column Search menu with Find, Open, Tool, Go, Help, and System prefixes; Escape backs up one layer, Alt+B returns to Search, Escape at Search closes |

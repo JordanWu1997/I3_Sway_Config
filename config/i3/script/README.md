@@ -33,7 +33,8 @@ pixel coordinates before starting i3. A 3-pixel red outline marks the captured
 rectangle and lets mouse clicks through. Both overlays are visible in the MP4
 whenever they lie inside the captured area; no screen space is cropped for them.
 Other desktop notifications are left alone. No startup notification is sent;
-recording errors show a notification, and a desktop notification with the file
+recording errors, including an unexpected FFmpeg exit, show a notification.
+A desktop notification with the file
 path and duration appears after FFmpeg exits.
 Use `stop` to let FFmpeg finalize the MP4.
 

@@ -90,6 +90,32 @@ clear_state() {
     rm -f -- "$state_dir/process" "$state_dir/output" "$state_dir/started_at"
 }
 
+report_unexpected_stop() {
+    local output=
+    [[ -r $state_dir/output ]] && read -r output < "$state_dir/output"
+    clear_state
+    if [[ -n $output && -s $output ]]; then
+        notice 'Recording failed' "FFmpeg stopped unexpectedly. The video may be incomplete: $output. Check $state_dir/ffmpeg.log"
+    else
+        notice 'Recording failed' "FFmpeg stopped unexpectedly. No video was saved. Check $state_dir/ffmpeg.log"
+    fi
+}
+
+watch_recording() {
+    local watched_pid=$1 watched_tick=$2 current_tick current_pid saved_tick
+    while current_tick=$(process_tick "$watched_pid") && [[ $current_tick == "$watched_tick" ]]; do
+        sleep 1
+    done
+    # The stop command holds this lock until it has finalized the video and
+    # cleared state. Only a matching, uncleared recording is an unexpected exit.
+    exec 9>"$state_dir/lock" || return 1
+    flock -x 9 || return 1
+    [[ -r $state_dir/process && -r $state_dir/output ]] || return 0
+    read -r current_pid saved_tick < "$state_dir/process" || return 0
+    [[ $current_pid == "$watched_pid" && $saved_tick == "$watched_tick" ]] || return 0
+    report_unexpected_stop
+}
+
 start_indicator() {
     local badge_x=$((indicator_x + indicator_width - badge_width - 16))
     local badge_y=$((indicator_y + indicator_height - badge_height - 16))
@@ -189,7 +215,11 @@ start_recording() {
         notice 'Already recording' "$output"
         return 0
     fi
-    clear_state
+    if [[ -r $state_dir/process && -r $state_dir/output ]]; then
+        report_unexpected_stop
+    else
+        clear_state
+    fi
     [[ -n ${DISPLAY:-} ]] || { notice 'Recording unavailable' 'No X11 DISPLAY is set.'; return 1; }
     command -v ffmpeg >/dev/null 2>&1 || {
         notice 'Recording unavailable' 'Install FFmpeg.'
@@ -278,12 +308,17 @@ start_recording() {
         notice 'Recording failed' "FFmpeg exited. Check $log"
         return 1
     fi
+    "$0" watch "$recorder_pid" "$tick" </dev/null >/dev/null 2>&1 9>&- &
     notice 'Recording started' "$mode · desktop + microphone audio · ${width}x${height} · $output"
 }
 
 stop_recording() {
     local output attempt elapsed
     if ! recording_active; then
+        if [[ -r $state_dir/process && -r $state_dir/output ]]; then
+            report_unexpected_stop
+            return 1
+        fi
         clear_state
         notice 'No recording is running' 'Start one from Toolkit → Recording.'
         return 0
@@ -315,6 +350,11 @@ stop_recording() {
 
 mkdir -p -- "$state_dir" || { notice 'Recording failed' "Could not create $state_dir"; exit 1; }
 command -v flock >/dev/null 2>&1 || { notice 'Recording unavailable' 'Install flock (util-linux).'; exit 1; }
+if [[ ${1:-} == watch ]]; then
+    [[ $# == 3 && $2 =~ ^[0-9]+$ && $3 =~ ^[0-9]+$ ]] || usage
+    watch_recording "$2" "$3"
+    exit $?
+fi
 exec 9>"$state_dir/lock"
 flock -x 9 || exit 1
 
@@ -339,6 +379,10 @@ case ${1:-} in
             read -r output < "$state_dir/output"
             printf 'Recording %s: %s (PID %s)\n' "$(elapsed_time)" "$output" "$recorder_pid"
         else
+            if [[ -r $state_dir/process && -r $state_dir/output ]]; then
+                report_unexpected_stop
+                exit 1
+            fi
             clear_state
             printf 'Not recording\n'
         fi

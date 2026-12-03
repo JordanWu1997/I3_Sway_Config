@@ -279,6 +279,7 @@ desc_xwindow_tool_packages () {
     echo "-- Mouse: imwheel, libinput, unclutter-xfixes, warpd, xzoom (magnifier)"
     echo "-- GTK settings: xsettingsd (live theme/cursor changes for GTK apps)"
     echo "-- Keyboard: xdotool, xset, numlockx, screenkey"
+    echo "-- Screen recording: ffmpeg, slop, python3-tkinter, xdpyinfo (ffmpeg needs RPM Fusion)"
     echo "-- System monitor: conky"
     echo "-- Touchpad: libinput-gestures"
     echo "Installation requires sudo permission"
@@ -300,6 +301,8 @@ install_xwindow_tool_packages () {
     sudo dnf install -y xsettingsd
     # Keyboard: xdotool, xset, numlockx, screenkey
     sudo dnf install -y xdotool xset numlockx screenkey
+    # X11 screen recording; ffmpeg with libx264 comes from RPM Fusion above.
+    sudo dnf install -y ffmpeg slop python3-tkinter xdpyinfo util-linux libnotify
     # System monitor: conky
     sudo dnf install -y conky
     # Touchpad: libinput-gestures

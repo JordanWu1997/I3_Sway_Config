@@ -16,6 +16,15 @@ badge_height=28
 
 notice() {
     printf '%s: %s\n' "$1" "$2" >&2
+    case $1 in
+        'Recording unavailable'|'Recording failed'|'Still finalizing')
+            if command -v notify-send >/dev/null 2>&1; then
+                notify-send -a 'i3 Screen recording' -u critical -t 8000 \
+                    --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+                    "$1" "$2" || true
+            fi
+            ;;
+    esac
 }
 
 completed_notice() {
@@ -235,7 +244,10 @@ start_recording() {
         notice 'Recording unavailable' 'Select a microphone source with pactl or I3_RECORD_MIC_SOURCE.'
         return 1
     fi
-    mkdir -p -- "$record_dir" || return 1
+    mkdir -p -- "$record_dir" || {
+        notice 'Recording failed' "Could not create $record_dir"
+        return 1
+    }
     output="$record_dir/recording_$(date +%Y-%m-%d_%H-%M-%S_%N).mp4"
     log="$state_dir/ffmpeg.log"
     if [[ $overlay == yes ]]; then
@@ -277,7 +289,10 @@ stop_recording() {
         return 0
     fi
     read -r output < "$state_dir/output"
-    kill -TERM "$recorder_pid" || return 1
+    kill -TERM "$recorder_pid" || {
+        notice 'Recording failed' 'Could not stop FFmpeg.'
+        return 1
+    }
     # FFmpeg handles SIGTERM and finishes the MP4 metadata before exiting.
     for ((attempt = 0; attempt < 300; attempt++)); do
         recording_active || break
@@ -298,7 +313,7 @@ stop_recording() {
     fi
 }
 
-mkdir -p -- "$state_dir" || exit 1
+mkdir -p -- "$state_dir" || { notice 'Recording failed' "Could not create $state_dir"; exit 1; }
 command -v flock >/dev/null 2>&1 || { notice 'Recording unavailable' 'Install flock (util-linux).'; exit 1; }
 exec 9>"$state_dir/lock"
 flock -x 9 || exit 1

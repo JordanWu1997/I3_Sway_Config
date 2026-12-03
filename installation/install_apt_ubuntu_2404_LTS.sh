@@ -259,6 +259,7 @@ desc_xwindow_tool_packages () {
     echo "-- Mouse: imwheel, libinput, unclutter-xfixes, warpd, xzoom (magnifier)"
     echo "-- GTK settings: xsettingsd (live theme/cursor changes for GTK apps)"
     echo "-- Keyboard: xdotool, xset, numlockx, screenkey"
+    echo "-- Screen recording: ffmpeg, slop, python3-tk, x11-utils"
     echo "-- System monitor: conky"
     echo "-- Touchpad: libinput-gestures"
     echo "Installation requires sudo permission"
@@ -282,6 +283,8 @@ install_xwindow_tool_packages () {
     # Keyboard: xdotool, numlockx, screenkey, xset
     sudo apt install -y xdotool numlockx screenkey
     sudo apt install -y x11-xserver-utils
+    # X11 screen recording: video/audio capture, region picker, timer, display geometry
+    sudo apt install -y ffmpeg slop python3-tk x11-utils util-linux libnotify-bin
     # System monitor: conky
     sudo apt install -y conky-all
     ## Touchpad: libinput-gestures

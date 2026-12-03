@@ -33,9 +33,9 @@ show_xbacklight () {
     NOTIFY_SEND_VERSION=$(notify-send -v | tr ' ' '\n' | grep '\.' | cut -d. -f 2)
     if (( $(echo ${NOTIFY_SEND_VERSION}) > 7 | bc -l )); then
         NOTIFY_ID=19970920
-        notify-send -r ${NOTIFY_ID} -u low -a "Display" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
+        notify-send -r ${NOTIFY_ID} -u low -a "i3 Displays" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
     else
-        notify-send -u low -a "Display" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
+        notify-send -u low -a "i3 Displays" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
     fi
 }
 

@@ -36,7 +36,7 @@ case $1 in
         ;;
     notify)
         if [[ -n $2 ]]; then
-            notify-send -u low -a "Screen lock" "Paused while locked" "$2" --icon="$ICON"
+            notify-send -u low -a "i3 Lock" "Paused while locked" "$2" --icon="$ICON"
         fi
         ;;
     *)

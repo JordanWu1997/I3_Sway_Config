@@ -74,7 +74,7 @@ dim_backlight () {
 
 dim () {
     # Warn first: on X11 the fade takes most of the warning time
-    notify-send -u normal -t $(( WARN_SECONDS * 1000 )) -a "Screen lock" \
+    notify-send -u normal -t $(( WARN_SECONDS * 1000 )) -a "i3 Lock" \
         "Locking in ${WARN_SECONDS} s" "Move the mouse or press a key to stay unlocked" \
         --icon="$ICON"
     if is_x11; then dim_xrandr; else dim_backlight; fi

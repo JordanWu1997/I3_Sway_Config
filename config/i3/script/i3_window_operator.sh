@@ -705,7 +705,7 @@ resize_to_input_and_move_floating_to_input () {
         if [[ -f ${WINDOW_GEOMETRY_TXT} ]]; then
             INPUTS=$(window_rofi -dmenu -input "${WINDOW_GEOMETRY_TXT}" -p "${PROMPT}") || return 0
         else
-            INPUTS=$(window_rofi -dmenu -p "Set WD TL_X,TL_Y,W,H to") || return 0
+            INPUTS=$(window_rofi_prompt -dmenu -p "Set WD TL_X,TL_Y,W,H to") || return 0
         fi
         [[ -n ${INPUTS} ]] || return 0
         IFS=, read -r INPUT_X INPUT_Y INPUT_WIDTH INPUT_HEIGHT <<< "${INPUTS}"
@@ -716,7 +716,7 @@ resize_to_input_and_move_floating_to_input () {
     if (( IS_FLOATING )) || { (( HAS_CLI_INPUTS )) && [[ -n $INPUT_WIDTH ]]; } ||
         (( WIDTH - WINDOW_WIDTH >= THRESHOLD )); then
         if (( ! HAS_CLI_INPUTS )) && [[ ${ONE_INPUT_FOR_ALL} != 1 ]]; then
-            INPUT_WIDTH=$(window_rofi -dmenu -p "Set WD width to") || return 0
+            INPUT_WIDTH=$(window_rofi_prompt -dmenu -p "Set WD width to") || return 0
         fi
         if [[ -n ${INPUT_WIDTH} ]]; then
             INPUT_WIDTH=$(_floating_coordinate_to_absolute "${INPUT_WIDTH}" 0 "${WIDTH}") || return 1
@@ -726,7 +726,7 @@ resize_to_input_and_move_floating_to_input () {
     if (( IS_FLOATING )) || { (( HAS_CLI_INPUTS )) && [[ -n $INPUT_HEIGHT ]]; } ||
         (( HEIGHT - WINDOW_HEIGHT >= THRESHOLD )); then
         if (( ! HAS_CLI_INPUTS )) && [[ ${ONE_INPUT_FOR_ALL} != 1 ]]; then
-            INPUT_HEIGHT=$(window_rofi -dmenu -p "Set WD height to") || return 0
+            INPUT_HEIGHT=$(window_rofi_prompt -dmenu -p "Set WD height to") || return 0
         fi
         if [[ -n ${INPUT_HEIGHT} ]]; then
             INPUT_HEIGHT=$(_floating_coordinate_to_absolute "${INPUT_HEIGHT}" 0 "${HEIGHT}") || return 1
@@ -741,8 +741,8 @@ resize_to_input_and_move_floating_to_input () {
     fi
 
     if (( ! HAS_CLI_INPUTS )) && [[ ${ONE_INPUT_FOR_ALL} != 1 ]]; then
-        INPUT_X=$(window_rofi -dmenu -p "Set WD Top-Left X to") || return 0
-        INPUT_Y=$(window_rofi -dmenu -p "Set WD Top-Left Y to") || return 0
+        INPUT_X=$(window_rofi_prompt -dmenu -p "Set WD Top-Left X to") || return 0
+        INPUT_Y=$(window_rofi_prompt -dmenu -p "Set WD Top-Left Y to") || return 0
     fi
 
     # Re-read after resizing: keep the actual container position for blank inputs.

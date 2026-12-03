@@ -236,18 +236,21 @@ cursor_operation () {
     case $1 in
         "enable_unclutter")
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Starting' --icon="$ICON"
-            unclutter --timeout ${TIMEOUT} ${UNCLUTTER_OPTION}
+            #unclutter -idle ${TIMEOUT} # ${UNCLUTTER_OPTION}
+            unclutter -idle ${TIMEOUT} # ${UNCLUTTER_OPTION}
             ;;
         "disable_unclutter")
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Stopping' --icon="$ICON"
             killall unclutter
             ;;
         "set_unclutter_as_default")
-            sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            #sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            sed -i "${COL_UNCLUTTER} s/.*/exec \-\-no\-startup\-id unclutter \-idle ${TIMEOUT}/" "${STARTUP_CONFIG}" || return 1
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Enabled at startup' --icon="$ICON"
             ;;
         "set_no_unclutter_as_default")
-            sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            #sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-\-timeout ${TIMEOUT} ${UNCLUTTER_OPTION}/" "${STARTUP_CONFIG}" || return 1
+            sed -i "${COL_UNCLUTTER} s/.*/\#exec \-\-no\-startup\-id unclutter \-idle ${TIMEOUT}/" "${STARTUP_CONFIG}" || return 1
             notify-send -a 'i3 Mouse' -u low 'Cursor auto-hide' 'Disabled at startup' --icon="$ICON"
             ;;
         "enable_focus_follows_mouse")

@@ -121,7 +121,7 @@ pair_device() {
     local -a rows=() addresses=() names=()
 
     if [[ $(controller_property Powered) != yes ]]; then
-        notify 'Bluetooth is off. Turn it on first (Bluetooth mode: 6)'
+        notify 'Bluetooth is off. Turn it on first (Bluetooth mode: 5)'
         return 1
     fi
     # Discovery lasts as long as this bluetoothctl runs; devices it found disappear

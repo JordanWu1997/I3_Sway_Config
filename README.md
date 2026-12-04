@@ -338,15 +338,16 @@ Note: the term "window" used in this configuration actually refers to "container
 <summary>Click to expand/shrink</summary>
 
 - __System Option Mode (`[Ctrl]` + `[Alt]` + `[s]`)__
-  - System command, e.g. exit, power off, reboot, suspend, hibernate (`[Shift]` + `[e/p/r/s/h]`), lock (`[l]`), kill process (`[k]`), status view (`[s]`), unmount all USB drives (`[u]`)
+  - System command, e.g. exit, power off, reboot, suspend, hibernate (`[Shift]` + `[e/p/r/s/h]`), lock (`[l]`), kill process (`[k]`), status view (`[s]`), select mounted udiskie devices to unmount (`[u]`, Shift+Enter marks several), or unmount all (`[Shift]` + `[u]`)
     - __Network Mode (`[n]`)__
       - Activate/disconnect saved connections, enable/disable Wi-Fi or all networking
     - __Radio Blocks Mode (`[r]`)__
       - Clear/set rfkill soft block
     - __Display Mode (`[d]`)__
       - Same as `[Winkey]` + `[Shift]` + `[x]`
+      - `[s]` shows automatic-layout status; `[e]` enables and reapplies it; `[Shift]`+`[e]` keeps the manual layout through future monitor plug/unplug events
     - __Bluetooth Mode (`[b]`)__
-      - Turn on/off RF device, connect/disconnect Bluetooth device, Bluetooth discoverability
+      - `[1]/[2]` connect/disconnect a device; `[Shift]`+`[1]` reconnects; `[3]/[4]` turn discoverability on/off; `[5]/[6]` turn Bluetooth power on/off; `[p]` pairs a new device
     - __Terminal Mode (`[t]`)__
       - Gnome-terminal, kitty, alacrity and other terminals
 - __Toolkit Mode (`[Ctrl]` + `[Alt]` + `[t]`)__
@@ -356,7 +357,7 @@ Note: the term "window" used in this configuration actually refers to "container
     - __Screenshot Mode (`[s]`)__
       - Screenshot tool w/ flameshot
     - __Recording Mode (`[r]`)__
-      - Screen recording tool e.g. peek, screenkey etc.
+      - Screen recording tool e.g. peek, screenkey etc.; Shift captures without overlays and sends a start notification; `[Winkey]`+`[F12]` stops recording from normal mode
     - __Caffeine Mode (`[Shift]` + `[c]`)__
       - Enable/Disable caffeine (disable/enable X screen saver)
     - __Keyboard Mode (`[k]`)__

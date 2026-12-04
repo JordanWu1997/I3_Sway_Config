@@ -1,16 +1,17 @@
 # i3 desktop workflow
 
 This review follows the current i3 config, mode definitions, Omnisearch scripts, the system
-status script, ranger bindings, and the LocalSend integration (reviewed 2026-11-07). The
+status script, ranger bindings, and the LocalSend integration (updated 2026-12-05). The
 charts summarize navigation; each mode contains more commands than are drawn here.
 
 - [Whole desktop workflow](I3_DESKTOP_WORKFLOW.svg) · [source](I3_DESKTOP_WORKFLOW.dot)
 - [i3 mode and Rofi overview](I3_WORKFLOW_FSM.svg) · [source](I3_WORKFLOW_FSM.dot)
-- [All 103 i3 mode states](I3_MODE_FSM_ALL.svg) · [source](I3_MODE_FSM_ALL.dot), generated
+- [All 104 i3 mode states](I3_MODE_FSM_ALL.svg) · [source](I3_MODE_FSM_ALL.dot), generated
   from the config by [`tools/gen_mode_fsm.py`](tools/gen_mode_fsm.py)
 - [Omnisearch menu and search flows](OMNISEARCH_WORKFLOW.md)
 
-The sway configuration mirrors this workflow key for key. The differences are listed in
+Sway follows the same broad workflow, but this i3 update has not been mirrored there. The
+existing differences are listed in
 `config/sway/doc/07_I3_SWAY_CORRESPONDENCE.md`.
 
 ## How the pieces fit
@@ -23,6 +24,10 @@ The sway configuration mirrors this workflow key for key. The differences are li
 | Insert mode | Ctrl+Alt+I or Super+Ctrl+I | **Toggle:** the same keys, or Ctrl+[, return to normal |
 | Keybinding help | Super+Shift+/ | Keybindings menu (Shortcut guide / All keybindings); Escape continues to the Omnisearch Search menu, Escape again closes |
 | System status | Ctrl+Alt+S, then `s` | One read-only Rofi view with tabs **Devices · Session · Background**; ⚠ marks rows that need attention and the header names their tabs. Ctrl+Tab or Shift+←/→ switch tabs; Enter or Escape closes |
+| Mounted drives | Ctrl+Alt+S → `u` / Shift+`u` | `u` opens a picker for mounted udiskie devices, including `/mnt/data`, while omitting system mounts (Shift+Enter marks several); Shift+`u` runs udiskie's unmount-all operation |
+| Bluetooth | Ctrl+Alt+S → `b` | `1`/`2` connect/disconnect; Shift+`1` reconnects; `3`/`4` discoverability; `5`/`6` power; `p` pairs |
+| Automatic display layout | Super+Shift+X → `s` / `e` / Shift+`e` | Show status / enable and apply / disable. Manual layout changes disable auto mode; while enabled, the next monitor connection or disconnection reapplies the auto profile. System status shows this state. |
+| Screen recording | Ctrl+Alt+T → `r` | Shift+`1`/`2`/`3` records without overlays and sends a start notification. Super+F12 stops a recording from normal mode. |
 | Notification history | Ctrl+Alt+N → `l` → `h` | Newest-first searchable Rofi list; Enter shows the full notification, Escape returns to the list, then closes it |
 | Caffeine | Ctrl+Alt+T, then Shift+C | `1`/`2` enable/disable now; `s` sets the startup default (`1`/`2`), Enter goes back to Caffeine |
 | Toolkit LocalSend | Ctrl+Alt+T, then `l` | Opens `localsend-cli` in a floating terminal, or the installed LocalSend GUI; i3 returns to normal |
@@ -36,7 +41,20 @@ binding-mode context; keeping them separate is an intentional reduction in statu
 clutter. The workspace selector temporarily reveals the mode bar and restores its previous
 hidden state afterwards.
 
-## Review findings (2026-11-07)
+## Updates (2026-12-05)
+
+- The mode count is 104. Bluetooth keys, removable-drive actions, display auto
+  mode, no-overlay recording feedback, and screenshot decoration restoration
+  now match the config. The screenshot current-screen path uses the focused i3
+  output geometry.
+- Display auto mode starts on at login. Successful manual layout changes turn it
+  off. The watcher reacts only to connected-output changes while it is on;
+  System status names what the next plug/unplug event will do.
+- The Open URL `c` target remains undefined and is excluded by `HIDDEN_MODES` in
+  the generator. The generator's “undefined targets: none” applies only after
+  that deliberate exclusion.
+
+## Earlier review findings (2026-11-07)
 
 1. **System `h` (session health) is gone.** Since the status rework, `s` shows one view
    with Devices, Session and Background tabs. The previous charts still showed `s / h`;
@@ -46,8 +64,8 @@ hidden state afterwards.
 3. **New entry points:** Super+Shift+/ opens the keybinding help directly, and the login
    summary notification points to it. Both are added to the overview and desktop charts
    and to the Omnisearch map.
-4. **New mode:** Caffeine → `s` (set startup default) makes 103 modes. The full chart is
-   now generated from the config, so mode counts, entry keys and Enter-to-parent edges
+4. **New mode at that date:** Caffeine → `s` (set startup default) made 103 modes. The full chart is
+   generated from the config, so mode counts, entry keys and Enter-to-parent edges
    cannot drift from the bindings again. Its source links point to `../../config.d/…`;
    the old hand-made links pointed one directory too high.
 5. **Consistent as before:**
@@ -57,12 +75,12 @@ hidden state afterwards.
    - Every mode is reachable from normal, and every mode has a label.
    - Ranger's LocalSend keys (`,s`, `,r`) match the shortcut guide.
 
-`i3 -C -c config/i3/config` accepts the config (i3 4.24). The generator reports 103 modes,
-124 entry edges, 85 Enter-to-parent edges, and no unreachable or undefined modes. This is a
+`i3 -C -c config/i3/config` accepts the config. The generator reports 104 modes,
+124 entry edges, 85 Enter-to-parent edges, and no unreachable modes. This is a
 static review; it does not prove live focus, hotplug, or transfer behavior.
 
-Modes that are deliberately kept out of this repository are left out of the charts. They
-are listed in `HIDDEN_MODES` in `tools/gen_mode_fsm.py`.
+The undefined C-LINK target is omitted from the chart by `HIDDEN_MODES` in
+`tools/gen_mode_fsm.py`.
 
 ## Regenerating the charts
 

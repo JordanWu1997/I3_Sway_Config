@@ -8,7 +8,9 @@ Recording, press `p` for Peek, `s` for screenkey, `1` for the focused display,
 `2` to select a region, `3` for all displays, or `0` to stop. The number keys
 include a floating timer and a thin red outline of the captured area. Prepend
 Shift (`Shift+1`, `Shift+2`, or `Shift+3`) for the same captures without either
-overlay. Both modes mix sound playing through the default output with the
+overlay. A no-overlay recording sends a start notification with the output path
+and stop key; `Super+F12` stops a recording directly from normal i3 mode. Both
+modes mix sound playing through the default output with the
 default microphone input.
 
 The script accepts `start display|region|all [--no-overlay]`, `stop`, `toggle`,
@@ -32,11 +34,44 @@ during a recording. To set its initial position, export
 pixel coordinates before starting i3. A 3-pixel red outline marks the captured
 rectangle and lets mouse clicks through. Both overlays are visible in the MP4
 whenever they lie inside the captured area; no screen space is cropped for them.
-Other desktop notifications are left alone. No startup notification is sent;
-recording errors, including an unexpected FFmpeg exit, show a notification.
+Other desktop notifications are left alone. The default overlay path does not
+send a start notification; no-overlay capture does. Recording errors, including
+an unexpected FFmpeg exit, show a notification.
 A desktop notification with the file
 path and duration appears after FFmpeg exits.
 Use `stop` to let FFmpeg finalize the MP4.
+
+## Display auto layout
+
+Auto layout is enabled at i3 login. `Super+Shift+X` opens Display mode: `s`
+shows whether auto layout is on, `e` enables it and applies the current auto
+profile, and `Shift+e` disables it. Display preset `0` also enables auto layout.
+A successful manual preset or interactive layout change disables auto layout;
+opening arandr also disables it. When auto layout is on, a monitor **connection
+or disconnection** triggers the hotplug watcher after a two-second quiet period.
+Manual layouts stay in place while it is off. `Ctrl+Alt+S`, then `s`, shows the
+state under Session toggles and the watcher under Background components. The
+state is stored per X11 display in the runtime directory and resets to on at
+the next i3 login.
+
+## Screenshots
+
+Toolkit → Screenshot (`Ctrl+Alt+T`, then `s`) offers selected window (`1`),
+active window (`2`), focused monitor (`3`), all monitors (`4`), or the Flameshot
+GUI (`0`). Shift+`1`/`2` crops the selected window's content rectangle so its
+titlebar and border are excluded. Shift+`0`/`3`/`4` temporarily hides borders
+on marked windows and restores each changed window's original style and width
+after Flameshot ends. Focused-monitor capture reads the active i3 output's
+geometry, including its position in a multi-monitor desktop.
+
+## Unmounting drives
+
+System mode (`Ctrl+Alt+S`) → `u` lists mounted devices handled by udiskie in Rofi,
+including drives mounted at paths such as `/mnt/data`.
+`Shift+Enter` marks several rows; `Enter` unmounts the chosen devices. The
+picker omits system mounts (`/`, `/home`, and `/boot`); udiskie's configuration
+omits snap mounts. `Shift+u` runs udiskie's unmount-all operation. Both paths
+report success or failure through a notification.
 
 ## LocalSend from Toolkit
 

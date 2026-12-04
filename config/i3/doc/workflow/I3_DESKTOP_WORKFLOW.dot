@@ -16,14 +16,14 @@ digraph I3DesktopWorkflow {
   normal -> omni;
   normal -> ranger;
 
-  system [label="System · Ctrl+Alt+S\nNetwork (Ethernet/Wi-Fi/VPN), Bluetooth, radio\nDisplay, terminal, power, lock", fillcolor="#dbeafe"];
+  system [label="System · Ctrl+Alt+S\nNetwork, Bluetooth, radio, display, terminal\nUnmount selected/all, power, lock", fillcolor="#dbeafe"];
   toolkit [label="Toolkit · Ctrl+Alt+T\nCapture, keyboard, caffeine, KDE Connect, reload\nLocalSend CLI: press l", fillcolor="#dbeafe"];
   layout [label="Window + workspace modes\nGeometry, resize, marks, workspace save/restore", fillcolor="#dcfce7"];
   other_modes [label="Other modes\nMedia, notifications, backlight, bar, gaps, appearance", fillcolor="#fce7f3"];
   modes -> {system toolkit layout other_modes};
 
   state [label="System s\nDevices · Session · Background tabs\n⚠ attention summary, read-only", fillcolor="#e0f2fe"];
-  display [label="Display auto / presets\nSafe connected-output fallback", fillcolor="#e0f2fe"];
+  display [label="Display auto on/off/status + presets\nHotplug reapplies only while auto is on", fillcolor="#e0f2fe"];
   system -> {state display};
   toolkit -> local_cli;
   local_cli [label="LocalSend CLI\nFloating terminal for discovery / receiving", fillcolor="#99f6e4"];

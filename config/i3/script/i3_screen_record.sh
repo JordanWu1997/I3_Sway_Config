@@ -35,6 +35,15 @@ completed_notice() {
         'Recording saved' "$output"$'\n'"Duration: $elapsed" || true
 }
 
+started_notice() {
+    local output=$1 mode=$2
+    command -v notify-send >/dev/null 2>&1 || return 0
+    notify-send -a 'i3 Screen recording' -u normal -t 8000 \
+        --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+        'Recording started (no overlay)' \
+        "$mode · desktop + microphone audio · $output"$'\n'"Stop: Super+F12" || true
+}
+
 elapsed_time() {
     local started_at now seconds
     if [[ -r $state_dir/started_at ]]; then
@@ -310,6 +319,7 @@ start_recording() {
     fi
     "$0" watch "$recorder_pid" "$tick" </dev/null >/dev/null 2>&1 9>&- &
     notice 'Recording started' "$mode · desktop + microphone audio · ${width}x${height} · $output"
+    [[ $overlay == no ]] && started_notice "$output" "$mode"
 }
 
 stop_recording() {

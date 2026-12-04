@@ -106,6 +106,7 @@ collect_session() {
     printf 'Compositor | %s\n' "$(compositor_mode)"
     running flashfocus && printf 'Focus flash | on\n' || printf 'Focus flash | off\n'
     printf 'Status bar | %s\n' "$(bar_mode)"
+    component_status i3_display_automode.sh 'Display auto layout'
     focus=$(config_value focus_follows_mouse i3_window.config)
     printf 'Focus follows mouse | %s\n' "${focus:-unknown}"
     if grep -q 'Mod4+h focus left, exec' "$I3_CONFIG_DIR/i3_bindkey.config" 2>/dev/null; then
@@ -238,6 +239,7 @@ collect_health() {
     script_status 'Battery warning' i3_battery-popup.sh
     script_status 'Notification log' i3_notify_logger.sh
     script_status 'Idle inhibitor' i3_idle_inhibitor.sh
+    script_status 'Display hotplug watcher' i3_display_hotplug_watcher.sh
 }
 
 # ------------------------------------------------------------------
@@ -253,6 +255,7 @@ needs_attention() {
         $1 == "Audio" && $2 ~ /output (0%|[^·]*\(muted\))/ { print; next }
         $1 == "Screen lock helper" && $2 ~ /^stopped/ { print; next }
         $1 == "Idle inhibitor" && $2 ~ /^stopped/ { print; next }
+        $1 == "Display hotplug watcher" && $2 ~ /^stopped/ { print; next }
         $1 == "Notification daemon" && $2 ~ /^stopped/ { print; next }
         $1 == "Other logins" && $2 != "none" { print; next }
         $2 ~ /\(duplicate\)/ { print; next }
@@ -335,6 +338,7 @@ login_summary() {
         body+=$'\nCaffeine: off · screen blanks and locks when idle'
     fi
     body+=$'\n'"Autotiling: $(autotiling_mode) · Status bar: $(bar_mode)"
+    body+=$'\n'"$("$SCRIPT_DIR/i3_display_automode.sh" status)"
     body+=$'\n'"Focus follows mouse: $(config_value focus_follows_mouse i3_window.config)"
     [[ $(setxkbmap -query 2>/dev/null) == *ctrl:nocaps* ]] && body+=$'\nCaps Lock acts as Ctrl'
     attention=$( { collect_status; collect_session; collect_health; } | needs_attention | grep -v '^Caffeine' )

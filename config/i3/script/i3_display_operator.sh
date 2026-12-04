@@ -7,6 +7,7 @@ display_run () {
     local description=$1 status
     shift
     if "$@"; then
+        DISPLAY_CHANGED=1
         notify-send -a "i3 Displays" -u low "Set Display" "$description" --icon="$ICON" || true
     else
         status=$?
@@ -617,6 +618,7 @@ display_operation () {
 
 # Main
 main () {
+    DISPLAY_CHANGED=0
 
     # Automatically setup display
     case $1 in
@@ -625,13 +627,21 @@ main () {
             ;;
         "auto_in_office")
             setup_monitors.sh auto_in_office || return $?
+            DISPLAY_CHANGED=1
             ;;
         "auto_at_home")
             setup_monitors.sh auto_at_home || return $?
+            DISPLAY_CHANGED=1
             ;;
         *)
             display_operation "$1" || return $?
     esac
+
+    # A successful manual layout change pauses the hotplug watcher. Cancelling
+    # a Rofi prompt, showing status, or mapping an input device leaves it alone.
+    if [[ $DISPLAY_CHANGED == 1 && $1 != auto && $1 != select_input_to_output ]]; then
+        "$(dirname -- "${BASH_SOURCE[0]}")/i3_display_automode.sh" manual || return $?
+    fi
 
     # Reload conky
     [[ "$2" == "enable" ]] && reload_conky

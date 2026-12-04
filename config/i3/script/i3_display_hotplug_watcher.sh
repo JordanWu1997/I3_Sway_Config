@@ -15,11 +15,12 @@
 # produces a burst of them, and so does every xrandr layout change (including the
 # ones i3_display_operator.sh makes). So after a burst has settled, only a change
 # in WHICH outputs are connected runs `auto`. Manual layouts (display mode) are
-# kept until the next plug or unplug.
+# kept until automatic mode is enabled again.
 
 source "$(dirname "$(readlink -f "$0")")/i3_single_instance.sh"
 
 DISPLAY_OPERATOR="$(dirname "$(readlink -f "$0")")/i3_display_operator.sh"
+AUTO_MODE="$(dirname "$(readlink -f "$0")")/i3_display_automode.sh"
 CONKY_STARTUP=${1:-disable}
 SETTLE_SECONDS=2
 
@@ -37,5 +38,6 @@ stdbuf -oL xev -root -event randr | while IFS= read -r line; do
     current=$(connected_outputs)
     [[ $current == "$last" ]] && continue
     last=$current
+    "$AUTO_MODE" enabled || continue
     "$DISPLAY_OPERATOR" auto "$CONKY_STARTUP"
 done

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -o pipefail
 
 # Modified from
 # -- https://github.com/flameshot-org/flameshot/issues/273
@@ -38,9 +39,51 @@ window_region () {
         | select(.[2] > 0 and .[3] > 0)
         | @tsv
     ') || return 1
+    [[ -n $geometry ]] || return 1
 
     read -r X Y WIDTH HEIGHT <<< "$geometry"
     printf -v REGION '%dx%d%+d%+d' "$WIDTH" "$HEIGHT" "$X" "$Y"
+}
+
+current_output_region () {
+    local output geometry
+    output=$(i3-msg -t get_workspaces | jq -er '.[] | select(.focused) | .output') || return 1
+    geometry=$(i3-msg -t get_outputs | jq -er --arg output "$output" '
+        .[] | select(.name == $output and .active and .rect.width > 0 and .rect.height > 0)
+        | [.rect.width, .rect.height, .rect.x, .rect.y] | @tsv
+    ') || return 1
+    [[ -n $geometry ]] || return 1
+    read -r WIDTH HEIGHT X Y <<< "$geometry"
+    printf -v REGION '%dx%d%+d%+d' "$WIDTH" "$HEIGHT" "$X" "$Y"
+}
+
+snapshot_marked_borders () {
+    i3-msg -t get_tree | jq -er '
+        [.. | objects | select(.window? != null and ((.marks? // []) | length > 0))
+         | [.id, .border, .current_border_width] | @tsv] | join("\n")
+    '
+}
+
+restore_marked_borders () {
+    local id style width
+    while IFS=$'\t' read -r id style width; do
+        [[ $id =~ ^[0-9]+$ && $style =~ ^(normal|pixel|none)$ && $width =~ ^[0-9]+$ ]] || continue
+        if [[ $style == none ]]; then
+            i3-msg -q "[con_id=$id] border none" >/dev/null || true
+        else
+            i3-msg -q "[con_id=$id] border $style $width" >/dev/null || true
+        fi
+    done <<< "$MARKED_BORDERS"
+}
+
+hide_marked_borders () {
+    local id style width
+    MARKED_BORDERS=$(snapshot_marked_borders) || return 1
+    trap restore_marked_borders EXIT
+    while IFS=$'\t' read -r id style width; do
+        [[ $id =~ ^[0-9]+$ ]] || continue
+        i3-msg -q "[con_id=$id] border pixel 0" >/dev/null || return 1
+    done <<< "$MARKED_BORDERS"
 }
 
 select_region () {
@@ -55,9 +98,8 @@ select_region () {
             window_region "$SELECTED_WINDOW_ID" "${2:-keep}" || return 1
             ;;
         "current_screen")
-            # Get current screen
-            SCREEN=$(xdotool get_desktop)
-            REGION="screen${SCREEN}"
+            # Use the focused i3 output, not an EWMH desktop index.
+            current_output_region || return 1
             ;;
         "full")
             REGION="full"
@@ -94,7 +136,7 @@ main () {
 
     # Hide titlebar and border temporarily
     if [[ $2 == 'hide' && $1 != active_window && $1 != select_window ]]; then
-        i3-msg [con_mark="^.*"] border pixel 0
+        hide_marked_borders || return 1
     fi
 
     # Pause flashfocus
@@ -124,14 +166,10 @@ main () {
         i3-msg -- exec --no-startup-id "$HOME/.config/i3/script/i3_flashfocus_operator.sh start"
     fi
 
-    # Restore titlebar/border to defaults
+    # Restore the exact style and width of only the windows we changed.
     if [[ $2 == 'hide' && $1 != active_window && $1 != select_window ]]; then
-        DEFAULT_WIDTH=$(awk '$0~/default_border_width/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-        DEFAULT_STYLE=$(awk '$0~/default_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-        DEFAULT_FLOATING_STYLE=$(awk '$0~/default_floating_titlebar_style/ {print $3}' $HOME/.config/i3/config | awk 'NR==1')
-        i3-msg "[all] border ${DEFAULT_STYLE} ${DEFAULT_WIDTH}; \
-                [floating] border ${DEFAULT_FLOATING_STYLE} ${DEFAULT_WIDTH}; \
-                [tiling_from='user'] border ${DEFAULT_STYLE} ${DEFAULT_WIDTH}"
+        restore_marked_borders
+        trap - EXIT
     fi
 
     description=$(capture_description "$1")

@@ -39,11 +39,13 @@ pdf_choose_directory() {
     local choice
     while true; do
         choice=$({
-            printf '%s\n' "$PDF_DEFAULT_LABEL"
-            [[ "$PDF_DEFAULT_DIR" == "$HOME/Documents" ]] || printf 'All Documents\n'
-            printf 'Home (~)\n'
-            printf 'Choose directory\n'
-        } | rofi_menu 'PDF search location' -no-custom) || return 1
+            printf '%s │ default PDF folder (%s)\n' "$PDF_DEFAULT_LABEL" "$PDF_DEFAULT_DIR"
+            [[ "$PDF_DEFAULT_DIR" == "$HOME/Documents" ]] || printf 'All Documents │ search every PDF under Documents\n'
+            printf 'Home (~) │ search PDFs anywhere in your home folder\n'
+            printf 'Choose directory │ browse or enter a different folder\n'
+        } | rofi_menu 'PDF search location' -no-custom \
+            -mesg 'The selected folder and its subfolders will be searched · Esc: query · Alt+B: Search') || return 1
+        choice=${choice%% │ *}
         case "$choice" in
             "$PDF_DEFAULT_LABEL")
                 [[ -d "$PDF_DEFAULT_DIR" ]] || {
@@ -66,12 +68,16 @@ pdf_choose_directory() {
 
 pdf_choose_match_mode() {
     local choice
-    choice=$(printf '%s\n' 'All words (literal)' 'Exact phrase' 'Regular expression' |
-        rofi_menu 'PDF match type' -no-custom) || return 1
+    choice=$(printf '%s\n' \
+        'All words │ every word somewhere in the PDF' \
+        'Exact phrase │ the whole phrase, in order' \
+        'Regular expression │ pattern over extracted PDF text' |
+        rofi_menu 'PDF match type' -no-custom \
+            -mesg 'Choose how PDF text is matched · Esc: location · Alt+B: Search') || return 1
     case "$choice" in
-        'All words (literal)') printf 'words\n' ;;
-        'Exact phrase') printf 'phrase\n' ;;
-        'Regular expression') printf 'regex\n' ;;
+        'All words │ every word somewhere in the PDF') printf 'words\n' ;;
+        'Exact phrase │ the whole phrase, in order') printf 'phrase\n' ;;
+        'Regular expression │ pattern over extracted PDF text') printf 'regex\n' ;;
         *) return 1 ;;
     esac
 }
@@ -81,6 +87,7 @@ pdf_open_record() {
     file=$(jq -r '.file' <<< "$record")
     page=$(jq -r '.page // empty' <<< "$record")
     [[ -f "$file" ]] || { notify "PDF no longer exists: $file"; return 1; }
+    command -v "$PDF_VIEWER" >/dev/null 2>&1 || { notify "PDF viewer is unavailable: $PDF_VIEWER"; return 1; }
     record_recent_files "$file"
     if [[ -n "$page" ]]; then
         if [[ "$PDF_VIEWER" == sioyek ]]; then
@@ -99,7 +106,7 @@ pdf_record_for_id() {
 }
 
 pdf_preview_text() {
-    local file=$1 snippet=${2:-} return_to=${3:-PDF results}
+    local file=$1 snippet=${2:-} return_to=${3:-PDF results} focus_line=${4:-0}
     local text_file selected_row total_lines start end context_row message status=0
     local -a context_args=() full_args=()
     [[ -f "$file" ]] || { notify "PDF no longer exists: $file"; return 1; }
@@ -119,7 +126,9 @@ pdf_preview_text() {
 
         # PDF search snippets are normalized text, so look for the same text in
         # the full extraction. If it is absent, let Rofi start at the first row.
-        if [[ -n $snippet ]]; then
+        if [[ $focus_line =~ ^[1-9][0-9]*$ ]]; then
+            selected_row=$((focus_line - 1))
+        elif [[ -n $snippet ]]; then
             selected_row=$(PDF_PREVIEW_SNIPPET="$snippet" awk '
                 BEGIN {
                     needle = ENVIRON["PDF_PREVIEW_SNIPPET"]
@@ -171,7 +180,7 @@ pdf_preview_text() {
 }
 
 pdf_action() {
-    local selected=$1 records=$2 record action file page snippet dir id
+    local selected=$1 records=$2 record action file page snippet dir id review_status
     local -a ids=() files=()
     while IFS= read -r row; do
         id=${row%%$'\t'*}
@@ -185,15 +194,25 @@ pdf_action() {
     snippet=$(jq -r '.snippet // empty' <<< "$record")
 
     while true; do
-        action=$(printf '%s\n' 'Open in Sioyek' 'Preview PDF text (Rofi)' 'Quick page preview' 'Open selected PDFs' \
-            'Review selected PDFs' 'Review all matching PDFs' 'Open all matching PDFs' 'Open containing directory' \
-            'Copy PDF path' 'Copy PDF:page' |
-            rofi_menu 'PDF action' -no-custom -mesg 'Esc: PDF results · Alt+B: Search') || {
+        action=$(printf '%s\n' \
+            'Open current PDF │ viewer opens at match; return to results' \
+            'Preview PDF text (Rofi) │ read extracted text around match' \
+            'Quick page preview │ short text from matched page' \
+            'Open selected PDFs │ launch all marked files at once' \
+            'Review selected PDFs │ open one → read → Rofi chooses next' \
+            'Review all matching PDFs │ review every matching file in order' \
+            'Open all matching PDFs │ launch a batch; confirm if over 10' \
+            'Open containing directory │ file manager at this PDF' \
+            'Copy PDF path │ clipboard gets full filename' \
+            'Copy PDF:page │ clipboard gets filename and page' |
+            rofi_menu 'PDF action' -no-custom \
+                -mesg 'Single Enter on results keeps the open → results loop · Review creates an open → read → Rofi queue · Esc: results') || {
                 global_back_requested && return 42
                 return 0
             }
+        action=${action%% │ *}
         case "$action" in
-            'Open in Sioyek') pdf_open_record "$record" ;;
+            'Open current PDF') pdf_open_record "$record" ;;
             'Preview PDF text (Rofi)')
                 pdf_preview_text "$file" "$snippet"
                 global_back_requested && return 42
@@ -221,8 +240,16 @@ pdf_action() {
                 pdf_open_record "$selected_record"
             done
             ;;
-        'Review selected PDFs') pdf_review_files "$records" "${ids[@]}" ;;
-        'Review all matching PDFs') pdf_review_files "$records" ;;
+        'Review selected PDFs')
+            pdf_review_files "$records" "${ids[@]}"
+            review_status=$?
+            [[ $review_status == 42 || $review_status == 43 ]] && return "$review_status"
+            ;;
+        'Review all matching PDFs')
+            pdf_review_files "$records"
+            review_status=$?
+            [[ $review_status == 42 || $review_status == 43 ]] && return "$review_status"
+            ;;
         'Open all matching PDFs') pdf_open_all "$records" ;;
         'Open containing directory')
             dir=$(dirname -- "$file")
@@ -259,11 +286,14 @@ pdf_open_all() {
 }
 
 pdf_review_files() {
-    local records=$1 file choice window_id before after state index=0 selected_id selected_record
+    local records=$1 file choice window_id before after state index=0 selected_id selected_record status
     shift
-    local -a files=()
+    local -a files=() choices=()
     local -A seen=()
-    if (( $# > 0 )); then
+    if [[ ${1:-} == --files ]]; then
+        shift
+        files=("$@")
+    elif (( $# > 0 )); then
         for selected_id in "$@"; do
             selected_record=$(pdf_record_for_id "$records" "$selected_id")
             [[ -n "$selected_record" ]] || continue
@@ -277,61 +307,89 @@ pdf_review_files() {
     fi
     (( ${#files[@]} > 0 )) || { notify 'No matching PDFs to review'; return 0; }
     state="$PDF_CACHE_DIR/review-$(printf '%s\0' "$records" "${files[@]}" | sha256sum | cut -d' ' -f1).position"
+    # Keep the exact queue beside its position so Search can resume it directly.
+    printf '%s\0' "$records" "${files[@]}" > "$state.meta"
     if [[ -f "$state" ]]; then
         read -r index < "$state"
         [[ $index =~ ^[0-9]+$ ]] || index=0
         (( index < ${#files[@]} )) || index=0
     fi
-    for (( ; index < ${#files[@]}; index++ )); do
+    while (( index < ${#files[@]} )); do
         file=${files[index]}
         printf '%s\n' "$index" > "$state"
-        choice=$(printf '%s\n' 'Open current PDF' 'Next PDF' 'End review' |
-            rofi_menu "Review $((index + 1))/${#files[@]}: $(basename -- "$file")" -no-custom) || return 0
-        case "$choice" in
-            'End review') return 0 ;;
-            'Next PDF') continue ;;
-            'Open current PDF')
-                [[ -f "$file" ]] || continue
-                record_recent_files "$file"
-                before=
-                [[ "$PDF_VIEWER" == sioyek ]] && before=$(wmctrl -lx 2>/dev/null | awk 'tolower($3 $4) ~ /sioyek/ {print $1}')
-                if [[ "$PDF_VIEWER" == sioyek ]]; then
-                    sioyek --new-window "$file" >/dev/null 2>&1 &
-                else
-                    "$PDF_VIEWER" "$file" >/dev/null 2>&1 &
-                fi
-                window_id=
-                if [[ "$PDF_VIEWER" == sioyek ]] && command -v wmctrl >/dev/null 2>&1; then
-                    for _ in {1..20}; do
-                        after=$(wmctrl -lx 2>/dev/null | awk 'tolower($3 $4) ~ /sioyek/ {print $1}')
-                        window_id=$(comm -13 <(printf '%s\n' "$before" | sort) \
-                            <(printf '%s\n' "$after" | sort) | head -n 1)
-                        [[ -n "$window_id" ]] && break
-                        sleep 0.1
-                    done
-                fi
-                if command -v dunstify >/dev/null 2>&1; then
-                    choice=$(dunstify -a 'i3 PDF review' -i "$HOME/.config/i3/share/64x64/picture.png" --action='keep,Keep open and continue' \
-                        --action='close,Close PDF' --action='end,End Review' \
-                        --timeout=0 'PDF review' "$(basename -- "$file")") || return 0
-                else
-                    choice=$(printf '%s\n' 'Keep open and continue' 'Close PDF' 'End review' |
-                        rofi_menu 'Review opened PDF' -no-custom) || return 0
-                fi
-                case "$choice" in
-                    close|'Close PDF'|end|'End review')
-                        [[ -n "$window_id" ]] && wmctrl -ic "$window_id" 2>/dev/null
-                        ;;
-                esac
-                [[ "$choice" == end || "$choice" == 'End review' ]] && return 0
-                ;;
-        esac
+        if [[ ! -f $file ]]; then
+            notify "PDF is no longer available: $file"
+            ((index++))
+            continue
+        fi
+        command -v "$PDF_VIEWER" >/dev/null 2>&1 || {
+            notify "PDF viewer is unavailable: $PDF_VIEWER"
+            return 1
+        }
+        record_recent_files "$file"
+        before=
+        [[ $PDF_VIEWER == sioyek ]] && before=$(wmctrl -lx 2>/dev/null | awk 'tolower($3 $4) ~ /sioyek/ {print $1}')
+        if [[ $PDF_VIEWER == sioyek ]]; then
+            sioyek --new-window "$file" >/dev/null 2>&1 &
+        else
+            "$PDF_VIEWER" "$file" >/dev/null 2>&1 &
+        fi
+        window_id=
+        if [[ $PDF_VIEWER == sioyek ]] && command -v wmctrl >/dev/null 2>&1; then
+            for _ in {1..20}; do
+                after=$(wmctrl -lx 2>/dev/null | awk 'tolower($3 $4) ~ /sioyek/ {print $1}')
+                window_id=$(comm -13 <(printf '%s\n' "$before" | sort) \
+                    <(printf '%s\n' "$after" | sort) | head -n 1)
+                [[ -n $window_id ]] && break
+                sleep 0.1
+            done
+        fi
+        if command -v dunstify >/dev/null 2>&1; then
+            choice=$(dunstify -a 'i3 PDF review' -t 0 \
+                --action='default,Show review choices in Rofi' \
+                --action='pause,Pause review' \
+                'PDF open for review' \
+                "$((index + 1))/${#files[@]} · $(basename -- "$file") · Ctrl+Alt+Shift+Space: Rofi choices") || choice=pause
+        else
+            choice=pause
+        fi
+        if [[ $choice == pause ]]; then
+            notify 'PDF review saved · Search → Resume last review continues it'
+            return 43
+        fi
+
+        while true; do
+            choices=()
+            [[ -n $window_id ]] && choices+=('Close this PDF and review next')
+            choices+=('Review next PDF (keep this open)' 'Reopen this PDF' 'Pause review' 'Finish review')
+            status=0
+            choice=$(printf '%s\n' "${choices[@]}" |
+                rofi_menu "Reviewed $((index + 1))/${#files[@]} · $(basename -- "$file")" -no-custom \
+                    -mesg 'Next opens one PDF · Pause saves this position · Esc: PDF results · Alt+B: Search') || status=$?
+            [[ $status == 15 ]] && return 42
+            [[ $status == 0 ]] || return 0
+            case $choice in
+                'Close this PDF and review next')
+                    [[ -n $window_id ]] && wmctrl -ic "$window_id" 2>/dev/null || true
+                    ((index++))
+                    break
+                    ;;
+                'Review next PDF (keep this open)') ((index++)); break ;;
+                'Reopen this PDF') break ;;
+                'Pause review')
+                    notify 'PDF review saved · Search → Resume last review continues it'
+                    return 43
+                    ;;
+                'Finish review') rm -f -- "$state" "$state.meta"; return 0 ;;
+            esac
+        done
     done
-    rm -f -- "$state"
+    rm -f -- "$state" "$state.meta"
+    notify 'PDF review complete'
 }
 
 pdf_show_pages() {
-    local records=$1 file=$2 selected status=0 id record
+    local records=$1 file=$2 selected status=0 id record action_status
     local -a rows=()
     mapfile -t rows < <(jq -r --arg file "$file" \
         'select(.kind == "match" and .file == $file) | "\(.id | tostring | ("000000" + .)[-6:])\t p\(.page) \(.snippet | gsub("[\\r\\n\\t]"; " "))"' "$records")
@@ -349,6 +407,8 @@ pdf_show_pages() {
         [[ -n "$record" ]] || { notify 'PDF result is no longer available'; return 1; }
         if [[ $status == 12 ]]; then
             pdf_action "$selected" "$records"
+            action_status=$?
+            [[ $action_status == 42 || $action_status == 43 ]] && return "$action_status"
             global_back_requested && return 42
         else
             pdf_open_record "$record"
@@ -358,7 +418,7 @@ pdf_show_pages() {
 
 pdf_show_results() {
     local key=$1 worker selected records display first_line clean_selected row id record file progress page_status
-    local last_filter='' last_selection='' rofi_status=0
+    local last_filter='' last_selection='' rofi_status=0 action_status
     local -a rofi_args
     PDF_KEY=$key
     PDF_RECORDS="$PDF_CACHE_DIR/$key.jsonl"
@@ -387,7 +447,7 @@ pdf_show_results() {
             } | rofi_menu 'PDF results (scanning)' "${rofi_args[@]}" \
                 -kb-custom-1 'Alt+r' \
                 -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}" \
-                -mesg "$progress · Shift+Enter: mark multiple · Enter: open · Alt+P: pages · Alt+A: actions · Alt+R: refresh · Esc: back (scan continues) · Alt+B: Search") || rofi_status=$?
+                    -mesg "$progress · Enter: open one, then return here · Shift+Enter: mark multiple · Alt+A: review queue/actions · Alt+P: pages · Alt+R: refresh · Esc: back") || rofi_status=$?
         else
             [[ -f "$display" ]] || { notify 'PDF search ended without results'; break; }
             [[ -s "$display" ]] || {
@@ -399,7 +459,7 @@ pdf_show_results() {
             selected=$(set +o pipefail; awk -F '\t' 'index($2, "PDF ") == 1' "$display" |
                 rofi_menu 'PDF results' "${rofi_args[@]}" \
                     -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a' "${ROFI_BACK_BINDING[@]}" \
-                    -mesg "$progress · Shift+Enter: mark multiple · Enter: open · Alt+P: pages · Alt+A: actions · Esc: back · Alt+B: Search") || rofi_status=$?
+                    -mesg "$progress · Enter: open one, then return here · Shift+Enter: mark multiple · Alt+A: open → read → Rofi queue · Alt+P: pages · Esc: back") || rofi_status=$?
         fi
         [[ $rofi_status == 15 ]] && return 42
         [[ "$rofi_status" == 0 || "$rofi_status" == 10 || "$rofi_status" == 11 || "$rofi_status" == 12 ]] || break
@@ -429,12 +489,18 @@ pdf_show_results() {
             11)
                 pdf_show_pages "$records" "$file"
                 page_status=$?
-                [[ $page_status == 42 ]] && return 42
+                [[ $page_status == 42 || $page_status == 43 ]] && return "$page_status"
                 ;;
-            12) pdf_action "$clean_selected" "$records" ;;
+            12)
+                pdf_action "$clean_selected" "$records"
+                action_status=$?
+                [[ $action_status == 42 || $action_status == 43 ]] && return "$action_status"
+                ;;
             0)
                 if [[ "$clean_selected" == *$'\n'* ]]; then
                     pdf_action "$clean_selected" "$records"
+                    action_status=$?
+                    [[ $action_status == 42 || $action_status == 43 ]] && return "$action_status"
                 else
                     pdf_open_record "$record"
                 fi
@@ -497,7 +563,7 @@ pdf_attach_running() {
             if [[ $rofi_status == 0 ]]; then
                 pdf_search choose
                 rofi_status=$?
-                [[ $rofi_status == 42 ]] && return 42
+                [[ $rofi_status == 42 || $rofi_status == 43 ]] && return "$rofi_status"
                 global_back_requested && return 42
             fi
             # Escape from the new-search flow returns to the running task list.
@@ -516,7 +582,7 @@ pdf_attach_running() {
         fi
         pdf_show_results "$key"
         rofi_status=$?
-        [[ $rofi_status == 42 ]] && return 42
+        [[ $rofi_status == 42 || $rofi_status == 43 ]] && return "$rofi_status"
         # Escape from results goes back to the running task list.
     done
 }
@@ -585,7 +651,8 @@ pdf_search() {
                 if [[ -n "$query_override" ]]; then
                     query=$query_override
                 else
-                    query=$(rofi_menu 'Search PDF text' -filter "${query:-}") || return 0
+                    query=$(rofi_menu 'Search PDF text' -filter "${query:-}" \
+                        -mesg 'Type text found inside PDFs · Next: folder and match type · Esc: PDF tools · Alt+B: Search') || return 0
                     [[ -n "$query" ]] || return 0
                 fi
                 stage=directory
@@ -635,7 +702,7 @@ pdf_search() {
             run)
                 pdf_search_execute "$directory" "$query" "$mode" "$batch" "$max_files" "$force"
                 status=$?
-                [[ $status == 42 ]] && return 42
+                [[ $status == 42 || $status == 43 ]] && return "$status"
                 global_back_requested && return 42
                 [[ $batch == all ]] && return "$status"
                 if [[ $mode_picker == yes ]]; then
@@ -702,7 +769,7 @@ pdf_view_saved() {
             pdf_search custom no "${saved[0]}" "${saved[1]}" "${saved[2]}" "${saved[3]}" yes
         fi
         status=$?
-        [[ $status == 42 ]] && return 42
+        [[ $status == 42 || $status == 43 ]] && return "$status"
         global_back_requested && return 42
     done
 }
@@ -711,7 +778,8 @@ pdf_open_by_name() {
     local directory clipboard choice file
     clipboard=$(xclip -o -selection clipboard 2>/dev/null || true)
     if [[ -f "$clipboard" && "${clipboard,,}" == *.pdf ]]; then
-        pdf_open_record "$(jq -nc --arg file "$clipboard" '{file: $file, page: null}')"
+        pdf_open_record "$(jq -nc --arg file "$clipboard" '{file: $file, page: null}')" &&
+            notify "Opened PDF from clipboard: $(basename -- "$clipboard")"
         return
     fi
     while true; do
@@ -732,8 +800,18 @@ pdf_open_by_name() {
         notify "PDF does not exist: $file"
         return 1
     }
-    record_recent_files "$file"
-    "$PDF_VIEWER" "$file" >/dev/null 2>&1 &
+    pdf_open_record "$(jq -nc --arg file "$file" '{file: $file, page: null}')"
+}
+
+pdf_open_clipboard_only() {
+    local clipboard
+    clipboard=$(xclip -o -selection clipboard 2>/dev/null || true)
+    if [[ ! -f $clipboard || ${clipboard,,} != *.pdf ]]; then
+        notify 'Clipboard has no PDF path · Use Files by name with the PDF type filter'
+        return 0
+    fi
+    pdf_open_record "$(jq -nc --arg file "$clipboard" '{file: $file, page: null}')" &&
+        notify "Opened PDF from clipboard: $(basename -- "$clipboard")"
 }
 
 pdf_command() {

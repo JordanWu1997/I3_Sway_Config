@@ -12,11 +12,15 @@ from i3_pdf_search import live_worker_pid
 PDF_KEY = re.compile(r"[0-9a-f]{64}")
 PDF_PART = re.compile(r"([0-9a-f]{64})\.(?:jsonl|rows|meta\.json|live\.jsonl|live\.rows|progress\.json)")
 ACTIVE = re.compile(r"pdf-active-([0-9a-f]{64})\.json")
-SEARCH_PART = re.compile(r"(\d{8}-\d{6}-\d+)\.(?:meta|rows|raw|err|status|pid|detached)")
-SEARCH_KINDS = {"files": "Files", "grep": "Grep", "documents": "Documents"}
+SEARCH_PART = re.compile(r"(\d{8}-\d{6}-\d+)\.(?:meta|rows|records|stats\.json|raw|err|status|pid|detached|ui|review)")
+SEARCH_KINDS = {"name": "Files by name", "text": "Text in files",
+                "files": "Files", "grep": "Text in files", "documents": "Markdown notes"}
 STATE_NAMES = {
     "recent_files": "Recent files",
     "last_dir": "Last file search directory",
+    "last_file_query": "Last filename query",
+    "last_extensions": "Last file extensions",
+    "last_text_match": "Last text matching mode",
     "last_grep_dir": "Last text search directory",
     "last_grep_query": "Last text search query",
 }
@@ -169,7 +173,8 @@ def inventory(cache):
         directory = short(home_short(meta[1])) if len(meta) > 1 else "Unknown directory"
         query = f" '{short(meta[2])}'" if len(meta) > 2 and meta[2] else ""
         locked = live_background_search(search, key)
-        label = f"{kind} search{query} · {directory}"
+        matching = (f" [{meta[6]} {meta[7]}]" if len(meta) > 7 and meta[0] == "text" else "")
+        label = f"{kind}{matching} search{query} · {directory}"
         if locked:
             label = "🔒 Running · " + label
         add(f"search:{key}", label, paths, locked)

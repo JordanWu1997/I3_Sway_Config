@@ -6,7 +6,7 @@ set -o pipefail
 ###########################################################
 # Author      : Kuan-Hsien Wu
 # Contact     : jordankhwu@gmail.com
-# Description : Rofi omnisearch / command palette
+# Description : Rofi search and navigation menu
 # Workflow    : See OMNISEARCH_WORKFLOW.md in this directory
 ###########################################################
 
@@ -30,12 +30,14 @@ ROFI_OPTION=(
 # Alt+B always returns to Search; Ctrl+Left keeps word-backward movement.
 ROFI_BACK_BINDING=(-kb-move-word-back 'Control+Left' -kb-custom-6 'Alt+b')
 TERMINAL="${TERMINAL:-kitty}"
-DOCUMENT_DIR="$HOME/Documents"
 HISTORY="$HOME/.config/BraveSoftware/Brave-Browser/Default/History"
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/rofi-omnisearch"
 LAST_DIR_FILE="$CACHE_DIR/last_dir"
 LAST_GREP_QUERY_FILE="$CACHE_DIR/last_grep_query"
 LAST_GREP_DIR_FILE="$CACHE_DIR/last_grep_dir"
+LAST_FILE_QUERY_FILE="$CACHE_DIR/last_file_query"
+LAST_EXTENSIONS_FILE="$CACHE_DIR/last_extensions"
+LAST_TEXT_MATCH_FILE="$CACHE_DIR/last_text_match"
 RECENT_FILES_CACHE="$CACHE_DIR/recent_files"
 # Detached file/text searches: <id>.meta .rows .raw .err .status .pid
 SEARCH_DIR="$CACHE_DIR/search"
@@ -57,10 +59,10 @@ global_back_requested() {
 
 show_cache_cleanup() {
     local helper="$(dirname -- "${BASH_SOURCE[0]}")/i3_omnisearch_cache.py"
-    local snapshot choice confirmation status index id locked size count total summary
-    local result deleted skipped failed filter='' focus=0
+    local snapshot selection confirmation status index id row size total summary
+    local result deleted skipped failed filter='' focus=0 first=yes
     local -a rows=() ids=() entry_ids=() entry_labels=() entry_locked=() entry_sizes=()
-    local -A marked=() present=()
+    local -A chosen=()
 
     while true; do
         snapshot=$(python3 "$helper" list --cache-dir "$CACHE_DIR") || {
@@ -79,62 +81,44 @@ show_cache_cleanup() {
         fi
 
         rows=()
-        present=()
         for index in "${!entry_ids[@]}"; do
-            id=${entry_ids[index]}
-            present["$id"]=1
             if [[ ${entry_locked[index]} == true ]]; then
-                rows+=("${entry_labels[index]}")
-            elif [[ -v marked["$id"] ]]; then
-                rows+=("☑ ${entry_labels[index]}")
+                rows+=("🔒 ${entry_labels[index]}")
             else
-                rows+=("☐ ${entry_labels[index]}")
+                rows+=("${entry_labels[index]}")
             fi
-        done
-        for id in "${!marked[@]}"; do
-            [[ -v present["$id"] ]] || unset 'marked[$id]'
         done
 
         status=0
-        choice=$(printf '%s\n' "${rows[@]}" |
-            rofi_menu 'Cache cleanup' -no-custom -format "f"$'\t'"i" \
-                -kb-custom-1 'Control+space' -kb-accept-entry 'Return,KP_Enter' \
+        selection=$(printf '%s\n' "${rows[@]}" |
+            rofi_menu 'Cache cleanup' -multi-select -no-custom -format "f"$'\t'"i" \
                 -filter "$filter" -selected-row "$focus" \
-                -mesg 'Ctrl+Space: mark/unmark · Enter: review marks (or current row) · 🔒: protected · Esc: Search · Alt+B: Search') || status=$?
+                -mesg 'Shift+Enter: mark multiple · Enter: review selected · 🔒: running cache protected · Esc/Alt+B: Search') || status=$?
         [[ $status == 15 ]] && return 42
-        [[ $status == 0 || $status == 10 ]] || return 0
-        [[ $choice == *$'\t'* ]] || continue
-        filter=${choice%$'\t'*}
-        index=${choice##*$'\t'}
-        [[ $index =~ ^[0-9]+$ && $index -lt ${#entry_ids[@]} ]] || continue
-        focus=$index
-        id=${entry_ids[index]}
-        if [[ ${entry_locked[index]} == true ]]; then
-            notify 'Running search cache is protected'
-            continue
-        fi
-        if [[ $status == 10 ]]; then
-            if [[ -v marked["$id"] ]]; then
-                unset 'marked[$id]'
-            else
-                marked["$id"]=1
-            fi
-            continue
-        fi
-
-        if (( ${#marked[@]} == 0 )); then
-            marked["$id"]=1
-        fi
+        [[ $status == 0 ]] || return 0
         ids=()
+        chosen=()
         total=0
-        for index in "${!entry_ids[@]}"; do
+        first=yes
+        while IFS= read -r row; do
+            [[ $row == *$'\t'* ]] || continue
+            filter=${row%$'\t'*}
+            index=${row##*$'\t'}
+            [[ $index =~ ^[0-9]+$ && $index -lt ${#entry_ids[@]} ]] || continue
+            [[ $first == yes ]] && { focus=$index; first=no; }
             id=${entry_ids[index]}
-            if [[ -v marked["$id"] ]]; then
-                ids+=("$id")
-                ((total+=entry_sizes[index]))
+            if [[ ${entry_locked[index]} == true ]]; then
+                continue
             fi
-        done
-        (( ${#ids[@]} > 0 )) || continue
+            [[ -v chosen["$id"] ]] && continue
+            chosen["$id"]=1
+            ids+=("$id")
+            ((total+=entry_sizes[index]))
+        done <<< "$selection"
+        if (( ${#ids[@]} == 0 )); then
+            notify 'No removable cache selected; running searches are protected'
+            continue
+        fi
         summary=$(numfmt --to=iec-i --suffix=B "$total" 2>/dev/null) || summary="$total bytes"
 
         status=0
@@ -154,7 +138,6 @@ show_cache_cleanup() {
         size=$(jq -r '.bytes' <<< "$result")
         summary=$(numfmt --to=iec-i --suffix=B "$size" 2>/dev/null) || summary="$size bytes"
         notify "Cleaned $deleted cache entries ($summary). Skipped $skipped; failed $failed."
-        marked=()
         filter=''
         focus=0
     done
@@ -292,8 +275,11 @@ shortcut_guide_items() {
         'Launch     |  Commands                        Super+Shift+D' \
         'Launch     |  Omnisearch                      Super+Backslash' \
         'Launch     |  Keybinding help                 Super+Shift+Slash (?)' \
+        'Omnisearch |  Root: type to filter, Up/Down then Enter to open' \
         'Omnisearch |  Escape: back one layer (Search: close)' \
         'Omnisearch |  Alt+B: return to Search from any menu' \
+        'Omnisearch |  Text: Exact/Fuzzy + ALL/ANY; separate terms with ; and exclude with !' \
+        'Omnisearch |  File results: Shift+Enter select several, Enter review, Alt+R resume' \
         'Launch     |  Terminal                        Super+Enter' \
         'Windows    |  Focus left/down/up/right        Super+H/J/K/L' \
         'Windows    |  Move left/down/up/right         Super+Shift+H/J/K/L' \
@@ -757,7 +743,7 @@ run_grep_action() {
                 f=${files[$i]}
                 line=${lines[$i]}
                 if [[ "${f,,}" == *.pdf ]]; then
-                    pdf_preview_text "$f" '' 'Grep results'
+                    pdf_preview_text "$f" '' 'Text results'
                 else
                     preview_grep_match "$f" "$line"
                 fi
@@ -845,17 +831,28 @@ run_ssh_action() {
 # ============================================================
 
 select_directory() {
-    local choice
+    local choice status filter='' message='' error='' hidden=${3:-no} ignored=${4:-no}
     local last_dir=""
     local preferred_dir=${1:-}
+    local scope=${2:-no}
+    local -a scope_args=()
 
     [[ -f "$LAST_DIR_FILE" ]] &&
         last_dir=$(<"$LAST_DIR_FILE")
 
+    while true; do
+    scope_args=()
+    if [[ $scope == yes ]]; then
+        scope_args=(-kb-custom-4 'Alt+d' -kb-custom-5 'Alt+i')
+        message="Hidden: $hidden · Ignored: $ignored · Alt+D: hidden · Alt+I: ignored · Enter: search here · Esc: back"
+    else
+        message='Enter: search here or type a path · Esc: back'
+    fi
+    status=0
     choice=$(
         {
             [[ -n "$preferred_dir" && -d "$preferred_dir" ]] &&
-                printf '🔍 Last Grep │ %s\n' "$preferred_dir"
+                printf '🔍 Last search │ %s\n' "$preferred_dir"
 
             [[ -n "$last_dir" && -d "$last_dir" && "$last_dir" != "$preferred_dir" ]] &&
                 printf '🕒 Last used │ %s\n' "$last_dir"
@@ -872,24 +869,105 @@ select_directory() {
                 printf '💻 Projects │ %s\n' "$HOME/Projects"
             :
         } |
-        rofi_menu "Search directory or enter path"
-    ) || return 1
+        rofi_menu 'Choose search location' -filter "$filter" \
+            "${scope_args[@]}" -mesg "${message}${error:+ · $error}"
+    ) || status=$?
+    [[ $status == 15 ]] && return 42
+    if [[ $status == 13 || $status == 14 ]]; then
+        [[ $status == 13 ]] && { [[ $hidden == yes ]] && hidden=no || hidden=yes; }
+        [[ $status == 14 ]] && { [[ $ignored == yes ]] && ignored=no || ignored=yes; }
+        [[ $choice == *' │ '* ]] && choice=${choice##* │ }
+        filter=$choice
+        error=''
+        continue
+    fi
+    [[ $status == 0 && -n $choice ]] || return 1
 
     # Extract path if selected from formatted list, otherwise treat input directly as path
     if [[ "$choice" == *" │ "* ]]; then
         choice="${choice##* │ }"
     fi
+    filter=$choice
 
     # Expand tilde (handles both manual typing and empty default)
     choice="${choice/#\~/$HOME}"
 
     [[ -d "$choice" ]] || {
-        notify "Directory does not exist: $choice"
-        return 1
+        error="Directory does not exist: $choice"
+        continue
     }
 
     printf '%s' "$choice" > "$LAST_DIR_FILE"
-    printf '%s\n' "$choice"
+    if [[ $scope == yes ]]; then
+        printf '%s\t%s\t%s\n' "$choice" "$hidden" "$ignored"
+    else
+        printf '%s\n' "$choice"
+    fi
+    return 0
+    done
+}
+
+select_extensions() {
+    local choice status=0 filter=${1:-} error='' extensions
+    while true; do
+        status=0
+        choice=$(printf '%s\n' \
+            'All types │ search every allowed extension' \
+            'Markdown (.md) │ notes and diary entries' \
+            'PDF (.pdf) │ search extracted PDF text' \
+            'Text (.md,.txt) │ notes plus plain text' |
+            rofi_menu 'File types' -filter "$filter" \
+                -mesg "Enter: choose or type extensions (md,pdf) · Esc: location · Alt+B: Search${error:+ · $error}") || status=$?
+        [[ $status == 15 ]] && return 42
+        [[ $status == 0 ]] || return 1
+        filter=$choice
+        case $choice in
+            'All types │ search every allowed extension') extensions='' ;;
+            'Markdown (.md) │ notes and diary entries') extensions=md ;;
+            'PDF (.pdf) │ search extracted PDF text') extensions=pdf ;;
+            'Text (.md,.txt) │ notes plus plain text') extensions=md,txt ;;
+            *)
+                extensions=${choice//[[:space:]]/}
+                extensions=${extensions#.}
+                if [[ ! $extensions =~ ^[[:alnum:]]+(\.[[:alnum:]]+)*(,[[:alnum:]]+(\.[[:alnum:]]+)*)*$ ]]; then
+                    error='Use extensions such as md,pdf or tar.gz'
+                    continue
+                fi
+                extensions=${extensions,,}
+                ;;
+        esac
+        printf '%s\n' "$extensions" > "$LAST_EXTENSIONS_FILE"
+        printf '%s\n' "$extensions"
+        return 0
+    done
+}
+
+select_text_match() {
+    local previous=${1:-exact$'\t'all} selected status=0
+    local -a options=(
+        'Exact · ALL (AND) │ every positive phrase in the file'
+        'Exact · ANY (OR) │ at least one positive phrase'
+        'Fuzzy · ALL (AND) │ every term, allowing small typos'
+        'Fuzzy · ANY (OR) │ one approximate term is enough'
+    )
+    case $previous in
+        exact$'\t'any) previous=${options[1]} ;;
+        fuzzy$'\t'all) previous=${options[2]} ;;
+        fuzzy$'\t'any) previous=${options[3]} ;;
+        *) previous=${options[0]} ;;
+    esac
+    selected=$(printf '%s\n' "${options[@]}" |
+        rofi_menu 'Text matching' -no-custom -select "$previous" \
+            -mesg 'Exact: literal phrases · Fuzzy: nearby words with small typos · ALL=AND · ANY=OR · !term excludes · Esc: file types') || status=$?
+    [[ $status == 15 ]] && return 42
+    [[ $status == 0 ]] || return 1
+    case $selected in
+        "${options[0]}") printf 'exact\tall\n' ;;
+        "${options[1]}") printf 'exact\tany\n' ;;
+        "${options[2]}") printf 'fuzzy\tall\n' ;;
+        "${options[3]}") printf 'fuzzy\tany\n' ;;
+        *) return 1 ;;
+    esac
 }
 
 # ============================================================
@@ -957,9 +1035,11 @@ build_grep_rows() {
 
 search_kind_label() {
     case $1 in
+        name) printf 'Files by name' ;;
+        text) printf 'Text in files' ;;
         files) printf 'Files' ;;
-        grep) printf 'Grep' ;;
-        documents) printf 'Documents' ;;
+        grep) printf 'Text in files' ;;
+        documents) printf 'Markdown notes' ;;
     esac
 }
 
@@ -986,14 +1066,22 @@ search_state() {
 # Runs in its own session (see --search-worker), so it outlives Omnisearch
 # and never holds Rofi's keyboard and pointer grab while it works.
 search_worker() {
-    local id=$1 base=$SEARCH_DIR/$1 kind directory query status=0 count label
+    local id=$1 base=$SEARCH_DIR/$1 kind directory query extensions match_mode logic status=0 count label skipped skipped_note
     local -a meta scope_flags=()
     mapfile -t meta < "$base.meta" || return 1
     kind=${meta[0]} directory=${meta[1]} query=${meta[2]}
     INCLUDE_HIDDEN=${meta[3]} INCLUDE_IGNORED=${meta[4]}
+    extensions=${meta[5]:-}
+    match_mode=${meta[6]:-exact} logic=${meta[7]:-all}
     trap 'rm -f -- "$CACHE_DIR/search-$$.pid"; exit 143' TERM
 
-    if [[ $kind == grep ]]; then
+    if [[ $kind == name || $kind == text ]]; then
+        python3 "$(dirname -- "$SCRIPT_PATH")/i3_omnisearch_files.py" \
+            --base "$base" --kind "$kind" --directory "$directory" --query "$query" \
+            --extensions "$extensions" --hidden "$INCLUDE_HIDDEN" --ignored "$INCLUDE_IGNORED" \
+            --match-mode "$match_mode" --logic "$logic" \
+            2> "$base.err" || status=$?
+    elif [[ $kind == grep ]]; then
         search_scope_flags rg scope_flags
         rg --line-buffered --line-number --no-heading --color=never --max-columns=500 \
             --field-match-separator $'\t' --smart-case --max-filesize 10M --no-binary \
@@ -1017,7 +1105,10 @@ search_worker() {
     [[ -n $query ]] && label+=" '$query'"
     if [[ $(search_state "$id") == done ]]; then
         count=$(wc -l < "$base.rows")
-        notify "$label finished: $count results in ${directory/#$HOME/\~} · Super+\\ → Find · Results" 8000
+        skipped=$(jq -r '.skipped_pdfs // 0' "$base.stats.json" 2>/dev/null) || skipped=0
+        skipped_note=''
+        [[ $skipped =~ ^[0-9]+$ && $skipped -gt 0 ]] && skipped_note=" · $skipped PDFs unreadable"
+        notify "$label finished: $count files$skipped_note in ${directory/#$HOME/\~} · Super+\\ → Search · Activity" 8000
     else
         notify "$label failed: $(head -n 1 -- "$base.err")" 8000
     fi
@@ -1049,9 +1140,10 @@ prune_searches() {
 
 # Start a detached worker and print its search id.
 start_search() {
-    local kind=$1 directory=$2 query=$3 hidden=$4 ignored=$5 id pid
+    local kind=$1 directory=$2 query=$3 hidden=$4 ignored=$5 extensions=${6:-}
+    local match_mode=${7:-exact} logic=${8:-all} id pid
     id="$(date +%Y%m%d-%H%M%S)-$RANDOM"
-    printf '%s\n' "$kind" "$directory" "$query" "$hidden" "$ignored" > "$SEARCH_DIR/$id.meta"
+    printf '%s\n' "$kind" "$directory" "$query" "$hidden" "$ignored" "$extensions" "$match_mode" "$logic" > "$SEARCH_DIR/$id.meta"
     : > "$SEARCH_DIR/$id.rows"
     setsid "$SCRIPT_PATH" --search-worker "$id" </dev/null >/dev/null 2>&1 &
     pid=$!
@@ -1064,7 +1156,7 @@ start_search() {
 # Show quick searches directly. Slower ones keep running in the background and
 # return 43 so the caller closes Omnisearch and releases the input grab.
 open_search() {
-    local id=$1 base=$SEARCH_DIR/$1 i=0
+    local id=$1 origin=${2:-setup} base=$SEARCH_DIR/$1 i=0
     while (( i++ < 15 )) && [[ ! -s $base.status ]] && search_running "$id"; do
         sleep 0.1
     done
@@ -1076,40 +1168,292 @@ open_search() {
             return 43
         fi
     fi
-    show_search_results "$id"
+    show_search_results "$id" "$origin"
 }
 
 run_search_results() {
     local id
-    id=$(start_search "$1" "$2" "${3:-}" no no) || return 1
+    id=$(start_search "$1" "$2" "${3:-}" "${4:-no}" "${5:-no}" "${6:-}" "${7:-exact}" "${8:-all}") || return 1
     open_search "$id"
 }
 
+file_record_path() {
+    local base=$1 index=$2
+    [[ $index =~ ^[0-9]+$ ]] || return 1
+    sed -n "$((index + 1))p" "$base.records" | jq -er '.path'
+}
+
+file_record_field() {
+    local base=$1 index=$2 field=$3
+    [[ $index =~ ^[0-9]+$ ]] || return 1
+    sed -n "$((index + 1))p" "$base.records" | jq -r --arg field "$field" '.[$field] // empty'
+}
+
+preview_research_file() {
+    local file=$1 query=$2 kind=$3 line=${4:-0} first_match
+    [[ -r $file ]] || { notify "File is no longer readable: $file"; return 1; }
+    if [[ ${file,,} == *.pdf ]]; then
+        pdf_preview_text "$file" "$query" 'file review' "$line"
+    elif [[ $(file --brief --mime-encoding -- "$file" 2>/dev/null) == binary ]]; then
+        notify "No plain text preview for $(basename -- "$file"); open it with its application"
+    elif [[ $kind == text ]]; then
+        if [[ ! $line =~ ^[1-9][0-9]*$ && -n $query ]]; then
+            first_match=$(rg -n -m1 -F --smart-case -- "$query" "$file" 2>/dev/null | head -n 1)
+            line=${first_match%%:*}
+        fi
+        if [[ $line =~ ^[0-9]+$ ]]; then
+            preview_grep_match "$file" "$line"
+        else
+            preview_plain_file "$file"
+        fi
+    else
+        preview_plain_file "$file"
+    fi
+}
+
+review_open_external() {
+    local file=$1 label=$2 viewer=${3:-} page=${4:-0} answer
+    if [[ -n $viewer ]]; then
+        if [[ $viewer == sioyek ]]; then
+            if [[ $page =~ ^[1-9][0-9]*$ ]]; then
+                sioyek --new-window --page "$page" "$file" >/dev/null 2>&1 &
+            else
+                sioyek --new-window "$file" >/dev/null 2>&1 &
+            fi
+        else
+            "$viewer" "$file" >/dev/null 2>&1 &
+        fi
+    else
+        xdg-open "$file" >/dev/null 2>&1 &
+    fi
+    record_recent_files "$file"
+    # Dunst actions leave focus on the reader until the user decides to advance.
+    if command -v dunstify >/dev/null 2>&1; then
+        answer=$(dunstify -a 'Omnisearch review' -t 0 \
+            --action='default,Next file' --action='current,Review this file again' \
+            --action='pause,Pause review' 'Review window opened' \
+            "$label · Ctrl+Alt+Shift+Space: next file · Other actions: notification menu") || answer=pause
+        printf '%s\n' "$answer"
+    else
+        notify "$label opened · Search → Resume last review continues it" 8000
+        printf 'pause\n'
+    fi
+}
+
+show_file_review() {
+    local base=$1 kind=$2 query=$3 review=$1.review file index position choice status answer viewer encoding matched match_line page last_choice=''
+    local -a saved=() queue=() choices=() review_args=()
+    while true; do
+        mapfile -t saved < "$review" 2>/dev/null || return 0
+        position=${saved[0]:-0}
+        queue=("${saved[@]:1}")
+        (( ${#queue[@]} )) || { rm -f -- "$review"; return 0; }
+        [[ $position =~ ^[0-9]+$ ]] || position=0
+        if (( position >= ${#queue[@]} )); then
+            rm -f -- "$review"
+            notify 'Review complete'
+            return 0
+        fi
+        index=${queue[position]}
+        file=$(file_record_path "$base" "$index") || {
+            printf '%s\n' "$((position + 1))" "${queue[@]}" > "$review"
+            continue
+        }
+        matched=$(file_record_field "$base" "$index" match)
+        match_line=$(file_record_field "$base" "$index" line)
+        page=$(file_record_field "$base" "$index" page)
+        choices=()
+        encoding=$(file --brief --mime-encoding -- "$file" 2>/dev/null) || encoding=binary
+        if [[ ${file,,} == *.pdf || $encoding != binary ]]; then
+            choices+=('Preview text in Rofi')
+        fi
+        if [[ ${file,,} != *.pdf && $encoding != binary ]]; then
+            command -v nvim >/dev/null 2>&1 && choices+=('Edit in terminal (Neovim)')
+            command -v vim >/dev/null 2>&1 && choices+=('Edit in terminal (Vim)')
+        fi
+        if [[ ${file,,} == *.pdf ]]; then
+            for viewer in sioyek okular evince; do
+                command -v "$viewer" >/dev/null 2>&1 && choices+=("Open PDF in $viewer")
+            done
+        fi
+        choices+=('Open with default application' 'Next file' 'Previous file' 'Pause review' 'Finish review')
+        review_args=(-no-custom)
+        [[ -n $last_choice ]] && review_args+=(-select "$last_choice")
+        status=0
+        choice=$(printf '%s\n' "${choices[@]}" |
+            rofi_menu "Review $((position + 1))/${#queue[@]} · $(basename -- "$file")" "${review_args[@]}" \
+                -mesg "${file/#$HOME/\~} · Enter: choose tool · Esc: results (queue saved) · Alt+B: Search") || status=$?
+        [[ $status == 15 ]] && return 42
+        [[ $status == 0 ]] || { notify 'Review saved · Search → Resume last review continues it'; return 0; }
+        last_choice=$choice
+        case $choice in
+            'Preview text in Rofi')
+                preview_research_file "$file" "$matched" "$kind" "$match_line"
+                global_back_requested && return 42
+                ;;
+            'Edit in terminal (Neovim)')
+                "$TERMINAL" -e nvim "$file"
+                record_recent_files "$file"
+                ;;
+            'Edit in terminal (Vim)')
+                "$TERMINAL" -e vim "$file"
+                record_recent_files "$file"
+                ;;
+            'Open PDF in '*|'Open with default application')
+                viewer=''
+                [[ $choice == 'Open PDF in '* ]] && viewer=${choice#Open PDF in }
+                answer=$(review_open_external "$file" "Review $((position + 1))/${#queue[@]} · $(basename -- "$file")" "$viewer" "$page")
+                case $answer in
+                    default|next) printf '%s\n' "$((position + 1))" "${queue[@]}" > "$review"; last_choice='' ;;
+                    pause) notify 'Review saved · Search → Resume last review continues it'; return 43 ;;
+                esac
+                ;;
+            'Next file') printf '%s\n' "$((position + 1))" "${queue[@]}" > "$review"; last_choice='' ;;
+            'Previous file') printf '%s\n' "$((position > 0 ? position - 1 : 0))" "${queue[@]}" > "$review"; last_choice='' ;;
+            'Pause review') notify 'Review saved · Search → Resume last review continues it'; return 0 ;;
+            'Finish review') rm -f -- "$review"; return 0 ;;
+        esac
+    done
+}
+
+show_file_results() (
+    local id=$1 origin=${2:-setup} base=$SEARCH_DIR/$1 kind directory query hidden ignored extensions match_mode logic
+    local state status selected filter='' selected_row='' first row index file new_id count progress back_hint action error_message review_status matched match_line skipped
+    local -a meta=() args=() indexes=() paths=()
+    mapfile -t meta < "$base.meta" || return 1
+    kind=${meta[0]} directory=${meta[1]} query=${meta[2]}
+    INCLUDE_HIDDEN=${meta[3]} INCLUDE_IGNORED=${meta[4]} extensions=${meta[5]:-}
+    match_mode=${meta[6]:-exact} logic=${meta[7]:-all}
+    if [[ -s $base.ui ]]; then
+        filter=$(jq -r '.filter // ""' "$base.ui" 2>/dev/null) || filter=''
+        selected_row=$(jq -r '.row // ""' "$base.ui" 2>/dev/null) || selected_row=''
+    fi
+    while true; do
+        state=$(search_state "$id")
+        count=$(wc -l < "$base.rows")
+        progress="$count files${state:+ · $state}"
+        if [[ -s $base.stats.json ]]; then
+            skipped=$(jq -r '.skipped_pdfs // 0' "$base.stats.json" 2>/dev/null) || skipped=0
+            [[ $skipped =~ ^[0-9]+$ && $skipped -gt 0 ]] && progress+=" · $skipped PDFs unreadable"
+        fi
+        [[ $kind == text ]] && progress+=" · ${match_mode^} ${logic^^}"
+        if [[ $state == failed ]]; then
+            error_message=$(head -n 1 -- "$base.err" 2>/dev/null)
+            progress+=" · ${error_message:-Search worker failed}"
+        fi
+        [[ -n $extensions ]] && progress+=" · .$extensions"
+        [[ $origin == activity ]] && back_hint='Search activity' || back_hint='search setup'
+        args=(-multi-select -no-custom -format "f"$'\t'"i" -filter "$filter"
+            -kb-custom-1 'Alt+r' -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
+            -kb-custom-4 'Alt+d' -kb-custom-5 'Alt+i'
+            -kb-custom-9 'Escape' -kb-cancel 'Control+g,Control+bracketleft')
+        [[ -n $selected_row ]] && args+=(-select "$selected_row")
+        status=0
+        selected=$(rofi_menu "$(search_kind_label "$kind")" "${args[@]}" \
+            -mesg "$progress · ${query:+Query: $query · }$(search_scope_label) · Shift+Enter: select files · Enter: new review queue · Alt+P: text preview · Alt+A: actions · Alt+R: resume review · Alt+D/I: scope · Esc: $back_hint · Alt+B: Search" \
+            < "$base.rows") || status=$?
+        if [[ $status == 15 || $status == 18 ]]; then
+            [[ $selected == *$'\t'* ]] && {
+                filter=${selected%$'\t'*}
+                index=${selected##*$'\t'}
+                [[ $index =~ ^[0-9]+$ ]] && selected_row=$(sed -n "$((index + 1))p" "$base.rows")
+            }
+            jq -n --arg filter "$filter" --arg row "$selected_row" '{filter: $filter, row: $row}' > "$base.ui"
+            [[ $status == 15 ]] && return 42
+            return 0
+        fi
+        [[ $status == 10 ]] && {
+            if [[ -s $base.review ]]; then
+                show_file_review "$base" "$kind" "$query"
+                review_status=$?
+                [[ $review_status == 43 ]] && return 43
+            fi
+            global_back_requested && return 42
+            continue
+        }
+        if [[ $status == 13 || $status == 14 ]]; then
+            [[ $selected == *$'\t'* ]] && filter=${selected%%$'\t'*}
+            if [[ $status == 13 ]]; then
+                [[ $INCLUDE_HIDDEN == yes ]] && INCLUDE_HIDDEN=no || INCLUDE_HIDDEN=yes
+            else
+                [[ $INCLUDE_IGNORED == yes ]] && INCLUDE_IGNORED=no || INCLUDE_IGNORED=yes
+            fi
+            search_running "$id" && cancel_search "$id"
+            new_id=$(start_search "$kind" "$directory" "$query" "$INCLUDE_HIDDEN" "$INCLUDE_IGNORED" "$extensions" "$match_mode" "$logic") || return 1
+            jq -n --arg filter "$filter" '{filter: $filter, row: ""}' > "$SEARCH_DIR/$new_id.ui"
+            open_search "$new_id" "$origin"
+            return $?
+        fi
+        [[ $status == 0 || $status == 11 || $status == 12 ]] || {
+            [[ $state == failed ]] && notify "Search failed: $(head -n 1 -- "$base.err")"
+            [[ $state == done && $count == 0 ]] && notify 'No matching files'
+            return 0
+        }
+        [[ -n $selected ]] || continue
+        indexes=() paths=()
+        first=yes
+        while IFS= read -r row; do
+            [[ $row == *$'\t'* ]] || continue
+            [[ $first == yes ]] && { filter=${row%$'\t'*}; first=no; }
+            index=${row##*$'\t'}
+            [[ $index =~ ^[0-9]+$ ]] || continue
+            file=$(file_record_path "$base" "$index") || continue
+            indexes+=("$index") paths+=("$file")
+            [[ -z $selected_row ]] && selected_row=$(sed -n "$((index + 1))p" "$base.rows")
+        done <<< "$selected"
+        (( ${#indexes[@]} )) || continue
+        selected_row=$(sed -n "$((indexes[0] + 1))p" "$base.rows")
+        jq -n --arg filter "$filter" --arg row "$selected_row" '{filter: $filter, row: $row}' > "$base.ui"
+        case $status in
+            0)
+                printf '%s\n' 0 "${indexes[@]}" > "$base.review"
+                show_file_review "$base" "$kind" "$query"
+                review_status=$?
+                [[ $review_status == 43 ]] && return 43
+                ;;
+            11)
+                matched=$(file_record_field "$base" "${indexes[0]}" match)
+                match_line=$(file_record_field "$base" "${indexes[0]}" line)
+                preview_research_file "${paths[0]}" "$matched" "$kind" "$match_line"
+                ;;
+            12)
+                action=$(select_action file) || { global_back_requested && return 42; continue; }
+                run_file_action "$action" "${paths[@]}"
+                ;;
+        esac
+        global_back_requested && return 42
+    done
+)
+
 show_search_results() (
-    local id=$1 base=$SEARCH_DIR/$1
+    local id=$1 origin=${2:-setup} base=$SEARCH_DIR/$1
     local kind directory query prompt format default_action preview_action action_type empty_message enter_label
-    local display raw state error_message selected clean_selected first_line row first_index action file match rest line progress
+    local display raw state error_message selected clean_selected first_line row first_index action file match rest line progress back_hint
     local rofi_status=0 last_filter='' last_selection='' new_id
     local INCLUDE_HIDDEN INCLUDE_IGNORED
     local -a meta rofi_args=() files=() grep_items=()
 
     mapfile -t meta < "$base.meta" 2>/dev/null || { notify 'Search results are no longer available'; return 1; }
     kind=${meta[0]} directory=${meta[1]} query=${meta[2]}
+    if [[ $kind == name || $kind == text ]]; then
+        show_file_results "$id" "$origin"
+        return $?
+    fi
     INCLUDE_HIDDEN=${meta[3]} INCLUDE_IGNORED=${meta[4]}
 
     case $kind in
         files)
-            prompt=Files; format=s; default_action=Open; preview_action='Preview (Rofi)'; action_type=file
+            prompt='Files by name'; format=s; default_action=Open; preview_action='Preview (Rofi)'; action_type=file
             enter_label=open
             empty_message="No files found in $directory"
             ;;
         grep)
-            prompt=Grep; format=i; default_action='Open at match'; preview_action='Preview file (Rofi)'; action_type=grep
+            prompt='Text in files'; format=i; default_action='Open at match'; preview_action='Preview file (Rofi)'; action_type=grep
             enter_label='open at match'
             empty_message="No grep matches for '$query' in $directory"
             ;;
         documents)
-            prompt=Documents; format=s; default_action=Open; preview_action='Preview (Rofi)'; action_type=file
+            prompt='Markdown documents'; format=s; default_action=Open; preview_action='Preview (Rofi)'; action_type=file
             enter_label=open
             empty_message="No Markdown documents found in $directory"
             ;;
@@ -1124,10 +1468,18 @@ show_search_results() (
         state=$(search_state "$id")
         progress=''
         [[ $state == running ]] && progress="Still searching · $(wc -l < "$display") rows so far · "
+        if [[ $origin == activity ]]; then
+            back_hint='Esc: Search activity'
+        elif [[ $kind == documents ]]; then
+            back_hint='Esc: Search'
+        else
+            back_hint='Esc: directory picker'
+        fi
+        [[ $state == running ]] && back_hint+=' (search continues)'
         rofi_args=(-multi-select -no-custom -async-pre-read 0 -format "f"$'\t'"$format"
-            -kb-row-left 'Control+h' -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
-            -kb-custom-4 'Alt+h' -kb-custom-5 'Alt+i' "${ROFI_BACK_BINDING[@]}"
-            -mesg "$progress$(search_scope_label) · Shift+Enter: mark multiple · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+H: hidden · Alt+I: ignored · Esc: back · Alt+B: Search")
+            -kb-custom-2 'Alt+p' -kb-custom-3 'Alt+a'
+            -kb-custom-4 'Alt+d' -kb-custom-5 'Alt+i' "${ROFI_BACK_BINDING[@]}"
+            -mesg "$progress${query:+Query: $query · }${directory/#$HOME/\~} · $(search_scope_label) · Shift+Enter: mark multiple · Enter: $enter_label · Alt+P: preview · Alt+A: actions · Alt+D: hidden · Alt+I: ignored · $back_hint · Alt+B: Search")
         [[ -n $last_selection ]] && rofi_args+=(-select "$last_selection")
         [[ -n $last_filter ]] && rofi_args+=(-filter "$last_filter")
 
@@ -1149,7 +1501,7 @@ show_search_results() (
             toggle_search_scope "$rofi_status" "$selected"
             search_running "$id" && cancel_search "$id"
             new_id=$(start_search "$kind" "$directory" "$query" "$INCLUDE_HIDDEN" "$INCLUDE_IGNORED") || return 1
-            open_search "$new_id"
+            open_search "$new_id" "$origin"
             return $?
         fi
         if [[ $rofi_status != 0 && $rofi_status != 11 && $rofi_status != 12 ]] || [[ -z $selected ]]; then
@@ -1211,13 +1563,15 @@ show_search_results() (
     done
 )
 
-# List running and finished file/text searches, newest first.
-show_background_searches() {
-    local meta id state icon label directory count selected status
-    local -a meta_lines ids rows
+# One return point for file/text workers and PDF scans, including saved results.
+show_search_activity() {
+    local meta id state icon label directory count selected status key query mode created scanned matches
+    local stamp rank row kind index active_json filter='' focus=0
+    local -a meta_lines entries=() ordered=() rows=() kinds=() keys=() pdf_tasks=()
+    local -A active_pdf=()
     prune_searches
     while true; do
-        ids=() rows=()
+        entries=() rows=() kinds=() keys=() active_pdf=()
         for meta in "$SEARCH_DIR"/*.meta; do
             [[ -f $meta ]] || continue
             id=${meta##*/}
@@ -1225,37 +1579,85 @@ show_background_searches() {
             mapfile -t meta_lines < "$meta"
             state=$(search_state "$id")
             case $state in
-                running) icon='⏳ Running' ;;
-                done) icon='✅ Done' ;;
-                failed) icon='⚠️ Failed' ;;
-                *) icon='✖ Cancelled' ;;
+                running) icon='⏳ Running'; rank=0 ;;
+                done) icon='✅ Done'; rank=1 ;;
+                failed) icon='⚠ Failed'; rank=2 ;;
+                *) icon='✖ Cancelled'; rank=2 ;;
             esac
             label=$(search_kind_label "${meta_lines[0]}")
-            [[ -n ${meta_lines[2]} ]] && label+=" '${meta_lines[2]}'"
+            [[ ${meta_lines[0]} == text ]] && label+=" [${meta_lines[6]:-exact} ${meta_lines[7]:-all}]"
+            [[ -n ${meta_lines[2]:-} ]] && label+=" '${meta_lines[2]}'"
             directory=${meta_lines[1]/#$HOME/\~}
             count=$(wc -l < "$SEARCH_DIR/$id.rows" 2>/dev/null) || count=0
-            ids=("$id" "${ids[@]}")
-            rows=("$icon · $label · $directory · $count rows · ${id:9:2}:${id:11:2}" "${rows[@]}")
+            stamp=$(date -d "${id:0:8} ${id:9:2}:${id:11:2}:${id:13:2}" +%s 2>/dev/null) || stamp=0
+            entries+=("$rank"$'\t'"$stamp"$'\t'"file"$'\t'"$id"$'\t'"$icon · $label · $directory · $count results")
         done
-        if (( ${#ids[@]} == 0 )); then
-            notify 'No file or text searches yet'
+
+        active_json=$(python3 "$PDF_SEARCH_HELPER" active --cache-dir "$PDF_CACHE_DIR" 2>/dev/null) || active_json='[]'
+        mapfile -t pdf_tasks < <(jq -r '
+            .[] | [.key, (.query // ""), (.directory // ""), (.mode // "words"),
+                   ((.scanned // 0) | tostring), ((.files // 0) | tostring), (.created // "")]
+            | map(tostring | gsub("[\\t\\r\\n]+"; " ")) | @tsv
+        ' <<< "$active_json" 2>/dev/null)
+        for row in "${pdf_tasks[@]}"; do
+            IFS=$'\t' read -r key query directory mode scanned matches created <<< "$row"
+            [[ $key =~ ^[0-9a-f]{64}$ ]] || continue
+            active_pdf[$key]=1
+            directory=${directory/#$HOME/\~}
+            stamp=$(date -d "$created" +%s 2>/dev/null) || stamp=0
+            entries+=("0"$'\t'"$stamp"$'\t'"pdf"$'\t'"$key"$'\t'"⏳ Running · PDF ($mode) '$query' · $directory · $matches PDFs · $scanned scanned")
+        done
+        for meta in "$PDF_CACHE_DIR"/*.meta.json; do
+            [[ -f $meta ]] || continue
+            key=${meta##*/}
+            key=${key%.meta.json}
+            [[ $key =~ ^[0-9a-f]{64}$ && -z ${active_pdf[$key]:-} ]] || continue
+            [[ -f $PDF_CACHE_DIR/$key.jsonl && -f $PDF_CACHE_DIR/$key.rows ]] || continue
+            row=$(jq -r '[.created // "", .query // "", .directory // "", .mode // "words", ((.files // 0) | tostring)]
+                | map(tostring | gsub("[\\t\\r\\n]+"; " ")) | @tsv' "$meta" 2>/dev/null) || continue
+            IFS=$'\t' read -r created query directory mode count <<< "$row"
+            directory=${directory/#$HOME/\~}
+            stamp=$(date -d "$created" +%s 2>/dev/null) || stamp=$(stat -c %Y -- "$meta")
+            entries+=("1"$'\t'"$stamp"$'\t'"pdf"$'\t'"$key"$'\t'"✅ Done · PDF ($mode) '$query' · $directory · $count PDFs")
+        done
+        if (( ${#entries[@]} == 0 )); then
+            notify 'No running or recent searches yet'
             return 0
         fi
+        mapfile -t ordered < <(printf '%s\n' "${entries[@]}" | LC_ALL=C sort -t $'\t' -k1,1n -k2,2nr)
+        for row in "${ordered[@]}"; do
+            IFS=$'\t' read -r rank stamp kind key label <<< "$row"
+            kinds+=("$kind") keys+=("$key") rows+=("$label")
+        done
 
         status=0
         selected=$(printf '%s\n' "${rows[@]}" |
-            rofi_menu 'Search results' -no-custom -format i \
-                -kb-custom-4 'Alt+c' "${ROFI_BACK_BINDING[@]}" \
-                -mesg 'Enter: open results (snapshot while running) · Alt+C: cancel search · Esc: Search · Alt+B: Search') || status=$?
+            rofi_menu 'Search activity' -no-custom -format "f"$'\t'"i" \
+                -filter "$filter" -selected-row "$focus" -kb-custom-4 'Alt+c' \
+                -mesg 'Running first, then recent · Enter: open snapshot · Alt+C: cancel running search · Esc/Alt+B: Search') || status=$?
         [[ $status == 15 ]] && return 42
         [[ $status == 0 || $status == 13 ]] || return 0
-        [[ $selected =~ ^[0-9]+$ && $selected -lt ${#ids[@]} ]] || continue
-        id=${ids[selected]}
+        [[ $selected == *$'\t'* ]] || continue
+        filter=${selected%$'\t'*}
+        index=${selected##*$'\t'}
+        [[ $index =~ ^[0-9]+$ && $index -lt ${#keys[@]} ]] || continue
+        focus=$index
+        key=${keys[index]}
+        kind=${kinds[index]}
         if [[ $status == 13 ]]; then
-            cancel_search "$id"
+            if [[ $kind == file ]]; then
+                cancel_search "$key"
+            else
+                count=$(python3 "$PDF_SEARCH_HELPER" cancel --cache-dir "$PDF_CACHE_DIR" --key "$key") || count=0
+                [[ $count == 1 ]] && notify 'PDF search cancelled' || notify 'PDF search already finished'
+            fi
             continue
         fi
-        show_search_results "$id"
+        if [[ $kind == file ]]; then
+            show_search_results "$key" activity
+        else
+            pdf_show_results "$key"
+        fi
         status=$?
         [[ $status == 42 || $status == 43 ]] && return "$status"
         global_back_requested && return 42
@@ -1269,24 +1671,80 @@ show_background_searches() {
 source "$(dirname -- "${BASH_SOURCE[0]}")/i3_pdf_menu.sh"
 
 show_pdf_tools() {
-    local choice status=0
+    local choice status=0 filter='' focus=0 index
+    local -a options=(
+        'Search PDF pages │ query → page excerpts; regex available'
+        'Open clipboard PDF │ use a full PDF path already copied'
+        'Saved PDF searches │ reopen results or rerun a scan'
+        'Cancel PDF scans │ stop every running PDF-only scan'
+    )
     while true; do
         status=0
-        choice=$(printf '%s\n' 'Running searches' 'Saved searches' 'Open PDF by name' 'Cancel all PDF scans' |
-            rofi_menu 'PDF tools' -no-custom "${ROFI_BACK_BINDING[@]}" \
-                -mesg 'Esc: Search · Alt+B: Search') || status=$?
+        choice=$(printf '%s\n' "${options[@]}" |
+            rofi_menu 'PDF utilities' -no-custom -format "f"$'\t'"i" \
+                -filter "$filter" -selected-row "$focus" \
+                -mesg 'For file-level PDF matches use Find text · Here: page matches and PDF-only tools · Esc/Alt+B: Search') || status=$?
         [[ $status == 15 ]] && return 42
         [[ $status == 0 ]] || return 0
-        case "$choice" in
-            'Running searches') pdf_command --pdf-attach ;;
-            'Saved searches') pdf_command --pdf-view ;;
-            'Open PDF by name') pdf_command --pdf-open ;;
-            'Cancel all PDF scans') pdf_command --pdf-cancel ;;
+        [[ $choice == *$'\t'* ]] || continue
+        filter=${choice%$'\t'*}
+        index=${choice##*$'\t'}
+        [[ $index =~ ^[0-9]+$ && $index -lt ${#options[@]} ]] || continue
+        focus=$index
+        case $index in
+            0) pdf_search choose ;;
+            1) pdf_open_clipboard_only ;;
+            2) pdf_command --pdf-view ;;
+            3) pdf_command --pdf-cancel ;;
         esac
         status=$?
-        [[ $status == 42 ]] && return 42
+        [[ $status == 42 || $status == 43 ]] && return "$status"
         global_back_requested && return 42
     done
+}
+
+resume_last_review() {
+    local path newest='' newest_time='' modified base records
+    local -a meta=() pdf_queue=()
+    for path in "$SEARCH_DIR"/*.review "$PDF_CACHE_DIR"/review-*.position; do
+        [[ -s $path ]] || continue
+        if [[ $path == *.review ]]; then
+            base=${path%.review}
+            [[ -s $base.meta && -f $base.records ]] || continue
+        fi
+        modified=$(stat -c %y -- "$path") || continue
+        if [[ -z $newest || $modified > $newest_time ]]; then
+            newest=$path
+            newest_time=$modified
+        fi
+    done
+    [[ -n $newest ]] || {
+        notify 'No saved review queue · start one from file or PDF results'
+        return 0
+    }
+
+    if [[ $newest == *.review ]]; then
+        base=${newest%.review}
+        mapfile -t meta < "$base.meta" || return 1
+        [[ ${meta[0]:-} == name || ${meta[0]:-} == text ||
+           ${meta[0]:-} == files || ${meta[0]:-} == grep || ${meta[0]:-} == documents ]] || {
+            notify 'Saved file review has invalid search metadata'
+            return 1
+        }
+        show_file_review "$base" "${meta[0]}" "${meta[2]:-}"
+    else
+        [[ -s $newest.meta ]] || {
+            notify 'Older PDF review: reopen its saved scan and choose Review once to enable direct resume'
+            return 0
+        }
+        mapfile -d '' -t pdf_queue < "$newest.meta" || return 1
+        (( ${#pdf_queue[@]} > 1 )) || {
+            notify 'Saved PDF review has no files to resume'
+            return 1
+        }
+        records=${pdf_queue[0]}
+        pdf_review_files "$records" --files "${pdf_queue[@]:1}"
+    fi
 }
 
 close_omnisearch() {
@@ -1324,44 +1782,53 @@ fi
 while true; do
 BACK_TO_SEARCH=no
 rm -f -- "$NAV_BACK_FILE"
-MODE=$(
-    printf '%s\n' \
-        "📁 Find · Files" \
-        "🔍 Find · Grep" \
-        "📝 Find · Documents" \
-        "📂 Find · Results" \
-        "🔍 Find · PDF Search" \
-        "🚀 Open · Apps" \
-        "🕒 Open · Recent Files" \
-        "🌐 Open · Brave history" \
-        "🔔 Open · Notifications and logging" \
-        "🔖 Open · Brave bookmarks" \
-        "⌨️ Help · Keybindings" \
-        "🧮 Tool · Calculator" \
-        "🌐 Tool · Translate" \
-        "📋 Tool · Clipboard" \
-        "📄 Tool · PDF Tools" \
-        "🪟 Go · Windows" \
-        "🗂️ Go · Workspaces" \
-        "🏷️ Go · Marks" \
-        "🖥️ Connect · SSH host" \
-        "🛑 System · Stop processes" \
-        "⏹️ Search · Cancel running searches" \
-        "🧹 Search · Cache Cleanup" |
-    rofi_menu "Search" -auto-select -no-custom \
-        -mesg 'Enter: choose · Esc: close Omnisearch' \
+ROOT_ACTIONS=(
+    find_files find_text search_activity resume_review
+    open_apps open_recent open_bookmarks open_history browse_notifications
+    go_windows go_workspaces go_marks connect_ssh
+    tool_calculator tool_translate tool_clipboard tool_pdf
+    help_keys manage_processes manage_cancel manage_cache
+)
+ROOT_ROWS=(
+    '📁 Find files by name │ folder → type → review files'
+    '🔍 Find text in files │ PDFs/notes; Exact/Fuzzy + AND/OR/NOT'
+    '⏳ Search activity │ resume results or stop a running search'
+    '⏯️ Resume last review │ continue the newest saved file/PDF queue'
+    '🚀 Open applications │ launch installed apps'
+    '🕒 Recent files │ reopen files used through Omnisearch'
+    '🔖 Browser bookmarks │ search saved Brave links'
+    '🌐 Browser history │ search visited Brave pages'
+    '🔔 Notification history │ read logged messages'
+    '🪟 Go to window │ focus an open i3 window'
+    '🗂️ Go to workspace │ choose a named workspace'
+    '🏷️ Go to marked window │ jump by i3 mark'
+    '🖥️ Connect to SSH host │ connect or copy host names'
+    '🧮 Calculator │ Python math; copy the result'
+    '🌐 Translate text │ choose language, then copy result'
+    '📋 Clipboard history │ search Parcellite entries'
+    '📄 PDF utilities │ page search, saved scans, clipboard PDF'
+    '⌨️ Keyboard help │ shortcut guide or all i3 bindings'
+    '🛑 Stop processes │ choose PIDs and send a signal'
+    '⏹️ Cancel searches │ stop all file/text and PDF scans'
+    '🧹 Clean cache │ select stored searches, then confirm'
+)
+MODE_INDEX=$(
+    printf '%s\n' "${ROOT_ROWS[@]}" |
+    rofi_menu 'Search' -no-custom -format i \
+        -mesg $'Type a task or detail to filter · ↑/↓: select · Enter: open\nEsc: close · In submenus: Esc goes back; Alt+B returns here' \
         -theme-str '
 #window {
     padding: 0px 20%;
     children: [top-space, mainbox, bottom-space];
 }
 #mainbox { expand: false; }
-#listview { lines: 11; columns: 2; }
+#listview { lines: 14; columns: 1; }
 top-space, bottom-space { expand: true; }
 '
 )
 
-[[ -n "$MODE" ]] || exit 0
+[[ $MODE_INDEX =~ ^[0-9]+$ && $MODE_INDEX -lt ${#ROOT_ACTIONS[@]} ]] || exit 0
+MODE=${ROOT_ACTIONS[MODE_INDEX]}
 
 # ============================================================
 # Modes
@@ -1369,27 +1836,28 @@ top-space, bottom-space { expand: true; }
 
 case "$MODE" in
 
-    *Notifications*)
+    browse_notifications)
         python3 "$(dirname -- "$SCRIPT_PATH")/i3_notification_history.py" --menu \
             --operator "$(dirname -- "$SCRIPT_PATH")/i3_dunst_operator.sh"
         BACK_TO_SEARCH=yes
         ;;
 
-    *Cache\ Cleanup*)
+    manage_cache)
         show_cache_cleanup
         BACK_TO_SEARCH=yes
         ;;
 
-    *Apps*)
+    open_apps)
         # Invokes Rofi's native application launcher directly
         rofi -show drun "${ROFI_OPTION[@]}" "${ROFI_BACK_BINDING[@]}"
         [[ $? != 0 ]] && BACK_TO_SEARCH=yes
         ;;
 
-    *Calculator*)
+    tool_calculator)
         EXPR=""
         while true; do
-            EXPR=$(echo "" | rofi_menu "Calculate (Enter to evaluate)" -filter "$EXPR")
+            EXPR=$(echo "" | rofi_menu 'Calculator · Python math' -filter "$EXPR" \
+                -mesg $'Python math: + - * / // % ** and parentheses (^ is not power)\nExamples: 2*(3+4), 2**8, sqrt(9), sin(pi/2) · Enter: calculate · Esc: Search')
 
             # Exit if user presses Escape or submits an empty string
             [[ $? -ne 0 || -z "$EXPR" ]] && break
@@ -1452,7 +1920,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Translate*)
+    tool_translate)
         # translate-shell is required for actual translation.
         if ! command -v trans >/dev/null 2>&1; then
             notify "Please install 'translate-shell' (trans)."
@@ -1602,7 +2070,7 @@ PY
         ;;
 
     # Must be placed before *File*
-    *Recent\ Files*)
+    open_recent)
         [[ -f "$RECENT_FILES_CACHE" ]] || touch "$RECENT_FILES_CACHE"
 
         # Verify files still exist before displaying them
@@ -1668,74 +2136,124 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Files*)
+    find_files|find_text)
+        if [[ $MODE == find_text ]]; then
+            SEARCH_KIND=text
+            QUERY_CACHE=$LAST_GREP_QUERY_FILE
+            SEARCH_IGNORED=yes
+        else
+            SEARCH_KIND=name
+            QUERY_CACHE=$LAST_FILE_QUERY_FILE
+            SEARCH_IGNORED=no
+        fi
+        SEARCH_HIDDEN=no
+        SEARCH_DIR_HINT=''
+        [[ -s $LAST_GREP_DIR_FILE && $SEARCH_KIND == text ]] && SEARCH_DIR_HINT=$(<"$LAST_GREP_DIR_FILE")
+        SEARCH_EXTENSIONS=''
+        [[ -s $LAST_EXTENSIONS_FILE ]] && SEARCH_EXTENSIONS=$(<"$LAST_EXTENSIONS_FILE")
+        SEARCH_MATCH_MODE=exact SEARCH_LOGIC=all
+        if [[ -s $LAST_TEXT_MATCH_FILE ]]; then
+            IFS=$'\t' read -r SEARCH_MATCH_MODE SEARCH_LOGIC < "$LAST_TEXT_MATCH_FILE"
+        fi
+        SEARCH_QUERY=''
+        [[ -s $QUERY_CACHE ]] && SEARCH_QUERY=$(<"$QUERY_CACHE")
+        SEARCH_STAGE=location
+        QUERY_ERROR=''
         while true; do
-            TARGET_DIR=$(select_directory) || break
-            notify "🔍 Starting file search in $TARGET_DIR..."
-            run_search_results files "$TARGET_DIR"
-            SEARCH_STATUS=$?
-            [[ $SEARCH_STATUS == 43 ]] && close_omnisearch
-            [[ $SEARCH_STATUS == 42 ]] && break
-            global_back_requested && break
+            case $SEARCH_STAGE in
+                location)
+                    SEARCH_LOCATION=$(select_directory "$SEARCH_DIR_HINT" yes "$SEARCH_HIDDEN" "$SEARCH_IGNORED") || break
+                    IFS=$'\t' read -r TARGET_DIR SEARCH_HIDDEN SEARCH_IGNORED <<< "$SEARCH_LOCATION"
+                    SEARCH_DIR_HINT=$TARGET_DIR
+                    SEARCH_STAGE=types
+                    ;;
+                types)
+                    if EXT_INPUT=$(select_extensions "$SEARCH_EXTENSIONS"); then
+                        SEARCH_EXTENSIONS=$EXT_INPUT
+                        [[ $SEARCH_KIND == text ]] && SEARCH_STAGE=match || SEARCH_STAGE=query
+                    else
+                        global_back_requested && break
+                        SEARCH_STAGE=location
+                    fi
+                    ;;
+                match)
+                    if MATCH_INPUT=$(select_text_match "$SEARCH_MATCH_MODE"$'\t'"$SEARCH_LOGIC"); then
+                        IFS=$'\t' read -r SEARCH_MATCH_MODE SEARCH_LOGIC <<< "$MATCH_INPUT"
+                        printf '%s\t%s\n' "$SEARCH_MATCH_MODE" "$SEARCH_LOGIC" > "$LAST_TEXT_MATCH_FILE"
+                        SEARCH_STAGE=query
+                    else
+                        global_back_requested && break
+                        SEARCH_STAGE=types
+                    fi
+                    ;;
+                query)
+                    QUERY_STATUS=0
+                    if [[ $SEARCH_KIND == name ]]; then
+                        QUERY_INPUT=$(printf 'All files\n' | rofi_menu 'Filename contains' -format f -filter "$SEARCH_QUERY" \
+                            -kb-custom-9 'Escape' -kb-cancel 'Control+g,Control+bracketleft' \
+                            -mesg 'Type part of a filename · Empty input: list everything · Esc: file types · Alt+B: Search') || QUERY_STATUS=$?
+                    else
+                        QUERY_INPUT=$(rofi_menu 'Text to find' -format f -filter "$SEARCH_QUERY" \
+                            -kb-custom-9 'Escape' -kb-cancel 'Control+g,Control+bracketleft' \
+                            -mesg "Terms: climate ; policy ; !draft · ! excludes · ${SEARCH_MATCH_MODE^} ${SEARCH_LOGIC^^} · Esc: matching · Alt+B: Search${QUERY_ERROR:+ · $QUERY_ERROR}") || QUERY_STATUS=$?
+                    fi
+                    if [[ $QUERY_STATUS == 18 || $QUERY_STATUS == 15 ]]; then
+                        SEARCH_QUERY=$QUERY_INPUT
+                        printf '%s\n' "$SEARCH_QUERY" > "$QUERY_CACHE"
+                        [[ $QUERY_STATUS == 15 ]] && break
+                        [[ $SEARCH_KIND == text ]] && SEARCH_STAGE=match || SEARCH_STAGE=types
+                        continue
+                    fi
+                    if [[ $QUERY_STATUS != 0 ]]; then
+                        global_back_requested && break
+                        [[ $SEARCH_KIND == text ]] && SEARCH_STAGE=match || SEARCH_STAGE=types
+                        continue
+                    fi
+                    SEARCH_QUERY=$QUERY_INPUT
+                    if [[ $SEARCH_KIND == text ]]; then
+                        QUERY_ERROR=$(python3 "$(dirname -- "$SCRIPT_PATH")/i3_omnisearch_files.py" \
+                            --validate-only --kind text --query "$SEARCH_QUERY" \
+                            --match-mode "$SEARCH_MATCH_MODE" --logic "$SEARCH_LOGIC" 2>&1) || continue
+                        QUERY_ERROR=''
+                    fi
+                    printf '%s\n' "$SEARCH_QUERY" > "$QUERY_CACHE"
+                    [[ $SEARCH_KIND == text ]] && printf '%s\n' "$TARGET_DIR" > "$LAST_GREP_DIR_FILE"
+                    notify "Searching ${SEARCH_KIND/name/filenames} in ${TARGET_DIR/#$HOME/\~} · types: ${SEARCH_EXTENSIONS:-all}"
+                    run_search_results "$SEARCH_KIND" "$TARGET_DIR" "$SEARCH_QUERY" "$SEARCH_HIDDEN" "$SEARCH_IGNORED" \
+                        "$SEARCH_EXTENSIONS" "$SEARCH_MATCH_MODE" "$SEARCH_LOGIC"
+                    SEARCH_STATUS=$?
+                    [[ $SEARCH_STATUS == 43 ]] && close_omnisearch
+                    [[ $SEARCH_STATUS == 42 ]] && break
+                    global_back_requested && break
+                    ;;
+            esac
         done
         BACK_TO_SEARCH=yes
         ;;
 
-    *Grep*)
-        LAST_GREP_QUERY=''
-        [[ -f "$LAST_GREP_QUERY_FILE" ]] && LAST_GREP_QUERY=$(<"$LAST_GREP_QUERY_FILE")
-        while true; do
-            ROFI_ARGS=()
-            [[ -n "$LAST_GREP_QUERY" ]] && ROFI_ARGS+=(-filter "$LAST_GREP_QUERY")
-            QUERY=$(rofi_menu "Grep for" "${ROFI_ARGS[@]}") || break
-            [[ -n "$QUERY" ]] || break
-            LAST_GREP_QUERY=$QUERY
-            # Results return to the directory picker; the picker returns to the query.
-            while true; do
-                LAST_GREP_DIR=''
-                [[ -s "$LAST_GREP_DIR_FILE" ]] && LAST_GREP_DIR=$(<"$LAST_GREP_DIR_FILE")
-                TARGET_DIR=$(select_directory "${LAST_GREP_DIR:-}") || break
-                printf '%s' "$QUERY" > "$LAST_GREP_QUERY_FILE"
-                printf '%s' "$TARGET_DIR" > "$LAST_GREP_DIR_FILE"
-                notify "🔍 Grepping for '$QUERY' in $TARGET_DIR..."
-                run_search_results grep "$TARGET_DIR" "$QUERY"
-                SEARCH_STATUS=$?
-                [[ $SEARCH_STATUS == 43 ]] && close_omnisearch
-                [[ $SEARCH_STATUS == 42 ]] && break
-                global_back_requested && break
-            done
-            global_back_requested && break
-        done
-        BACK_TO_SEARCH=yes
-        ;;
-
-    *Documents*)
-        run_search_results documents "$DOCUMENT_DIR"
+    search_activity)
+        show_search_activity
         [[ $? == 43 ]] && close_omnisearch
         BACK_TO_SEARCH=yes
         ;;
 
-    *Find\ ·\ Results*)
-        show_background_searches
+    resume_review)
+        resume_last_review
         [[ $? == 43 ]] && close_omnisearch
         BACK_TO_SEARCH=yes
         ;;
 
-    *Cancel*)
+    manage_cancel)
         global_cancel
         ;;
 
-    *PDF\ Search*)
-        pdf_command --pdf-search
-        BACK_TO_SEARCH=yes
-        ;;
-
-    *PDF\ Tools*)
+    tool_pdf)
         show_pdf_tools
+        [[ $? == 43 ]] && close_omnisearch
         BACK_TO_SEARCH=yes
         ;;
 
-    *Brave\ history*)
+    open_history)
         [[ -f "$HISTORY" ]] || {
             notify "Brave history database not found"
             BACK_TO_SEARCH=yes
@@ -1822,7 +2340,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Brave\ bookmarks*)
+    open_bookmarks)
         mapfile -t BOOKMARK_FILES < <(brave_bookmark_files)
         ((${#BOOKMARK_FILES[@]})) || {
             if [[ -n ${I3_BRAVE_BOOKMARKS_FILE:-} ]]; then
@@ -1912,7 +2430,7 @@ PY
         BACK_TO_SEARCH=yes
         ;;
 
-    *Clipboard*)
+    tool_clipboard)
         OMNI_NAV_BACK_FILE="$NAV_BACK_FILE" python3 - <<'PY'
 import os
 import struct
@@ -2021,7 +2539,7 @@ result = subprocess.run(
         "-kb-custom-6",
         "Alt+b",
         "-mesg",
-        "Esc: Search · Alt+B: Search",
+        "Parcellite history · Type to filter · Enter: copy to clipboard and primary selection · Esc/Alt+B: Search",
     ],
     input="\n".join(display_entries),
     text=True,
@@ -2060,7 +2578,7 @@ PY
         [[ $? != 0 ]] && BACK_TO_SEARCH=yes
         ;;
 
-    *Windows*)
+    go_windows)
         WINDOW_ENTRIES=$(i3-msg -t get_tree | jq -r '
             def clean: tostring | gsub("[\\t\\r\\n]+"; " ");
             def walk($workspace):
@@ -2108,7 +2626,7 @@ PY
             notify 'Could not switch; the window may have closed'
         ;;
 
-    *Workspaces*)
+    go_workspaces)
         WORKSPACE=$(workspace_rofi_menu 'Go to WS' -config "$HOME/.config/rofi/config_i3workspace.rasi" \
             -input "$HOME/.config/i3/share/i3_workspace_name_list.txt")
         WORKSPACE_STATUS=$?
@@ -2119,7 +2637,7 @@ PY
         fi
         ;;
 
-    *Marks*)
+    go_marks)
         MARK_ENTRIES=$(i3-msg -t get_tree | jq -r '
                 recurse(.nodes[], .floating_nodes[]?)
                 | select(.marks != null and (.marks | length > 0))
@@ -2158,12 +2676,12 @@ PY
         fi
         ;;
 
-    *Keybindings*)
+    help_keys)
         show_keybinding_menu
         BACK_TO_SEARCH=yes
         ;;
 
-    *SSH*)
+    connect_ssh)
         ACTION=''
         while true; do
             SELECTED=$(
@@ -2189,14 +2707,13 @@ PY
         global_back_requested && BACK_TO_SEARCH=yes
         ;;
 
-    *Stop\ processes*)
+    manage_processes)
         "$(dirname -- "$SCRIPT_PATH")/i3_process_picker.sh" all
         BACK_TO_SEARCH=yes
         ;;
 
     *)
-        # A menu label that no pattern above matches (e.g. after a rename).
-        notify "Unknown menu entry: $MODE" 3000
+        notify "Unknown menu action: $MODE" 3000
         BACK_TO_SEARCH=yes
         ;;
 esac

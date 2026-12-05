@@ -22,13 +22,14 @@ digraph OmnisearchOverview {
     grep [label="Text in files\nincludes PDFs + Markdown notes"];
     setup [label="Location → extensions → query\nText adds Exact/Fuzzy + ALL/ANY\nhidden/ignored scope"];
     file_results [label="Shared matched-file list\nselect one or more → review queue"];
+    file_review [label="File review queue\ncurrent saved position", fillcolor="#dcfce7"];
     pdf_flow [label="PDF workflow\nsee detailed chart"];
-    {files grep} -> setup -> file_results;
+    {files grep} -> setup -> file_results -> file_review;
     activity [label="Search activity\nrunning + recent file/text and PDFs", fillcolor="#bfdbfe"];
     last_review [label="Resume last review\nnewest saved file or PDF queue", fillcolor="#dcfce7"];
     find_menu -> {files grep activity};
     activity -> {file_results pdf_flow} [style=dashed,color="#2563eb",constraint=false];
-    last_review -> {file_results pdf_flow} [label="continue queue",style=dashed,color="#2563eb",constraint=false];
+    last_review -> {file_review pdf_flow} [label="continue queue directly",style=dashed,color="#2563eb",constraint=false];
   }
   subgraph cluster_open {
     label="Open"; color="#4ade80"; style=rounded; bgcolor="#f0fdf4";

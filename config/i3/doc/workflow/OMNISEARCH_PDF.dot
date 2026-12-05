@@ -3,7 +3,7 @@ digraph OmnisearchPdf {
   node [shape=box, style="rounded,filled", fillcolor="#f8fafc", color="#64748b", fontname="DejaVu Sans", fontsize=14, margin="0.14,0.09"];
   edge [color="#64748b", fontname="DejaVu Sans", fontsize=12];
 
-  entry [label="PDF utilities, direct PDF CLI, or Search activity", shape=oval, fillcolor="#dbeafe"];
+  entry [label="PDF utilities, direct PDF CLI, Search activity,\nor Resume last review", shape=oval, fillcolor="#dbeafe"];
   activity [label="Search activity\nrunning and saved PDF searches\nEnter resumes; Alt+C cancels running", fillcolor="#bfdbfe"];
   active [label="Running scans?", shape=diamond, fillcolor="#fef3c7"];
   tasks [label="Running list\nattach, cancel one, or new"];
@@ -32,6 +32,7 @@ digraph OmnisearchPdf {
   detach [label="Esc: previous layer\nscan continues", fillcolor="#fef3c7"];
   back [label="Alt+B: return to Search\nleave scan running", fillcolor="#dcfce7"];
   entry -> active [label="direct CLI"];
+  entry -> resume_review [label="saved queue",style=dashed,color="#2563eb"];
   activity -> results [label="resume",style=dashed,color="#2563eb"];
   active -> tasks [label="yes"];
   active -> query [label="no"];

@@ -26,20 +26,25 @@ existing differences are listed in
 | System status | Ctrl+Alt+S, then `s` | One read-only Rofi view with tabs **Devices · Session · Background**; ⚠ marks rows that need attention and the header names their tabs. Ctrl+Tab or Shift+←/→ switch tabs; Enter or Escape closes |
 | Mounted drives | Ctrl+Alt+S → `u` / Shift+`u` | `u` opens a picker for mounted udiskie devices, including `/mnt/data`, while omitting system mounts (Shift+Enter marks several); Shift+`u` runs udiskie's unmount-all operation |
 | Bluetooth | Ctrl+Alt+S → `b` | `1`/`2` connect/disconnect; Shift+`1` reconnects; `3`/`4` discoverability; `5`/`6` power; `p` pairs |
-| Automatic display layout | Super+Shift+X → `s` / `e` / Shift+`e` | Show status / enable and apply / disable. Manual layout changes disable auto mode; while enabled, the next monitor connection or disconnection reapplies the auto profile. System status shows this state. |
-| Screen recording | Ctrl+Alt+T → `r` | Shift+`1`/`2`/`3` records without overlays and sends a start notification. Super+F12 stops a recording from normal mode. |
+| Automatic display layout | Super+Shift+X → `s` / `e` / `d` | Show status / enable and apply / disable. Manual layout changes disable auto mode; while enabled, the next monitor connection or disconnection reapplies the auto profile. System status shows this state. |
+| Screen recording | Ctrl+Alt+T → `r` | `1`/`2`/`3` records the focused display, a region, or all displays; Shift removes the timer and outline and sends a start notification. `0` stops from Recording mode, or Super+F12 stops from normal mode. |
 | Notification history | Ctrl+Alt+N → `l` → `h` | Newest-first searchable Rofi list; Enter shows the full notification, Escape returns to the list, then closes it |
 | Caffeine | Ctrl+Alt+T, then Shift+C | `1`/`2` enable/disable now; `s` sets the startup default (`1`/`2`), Enter goes back to Caffeine |
 | Toolkit LocalSend | Ctrl+Alt+T, then `l` | Opens `localsend-cli` in a floating terminal, or the installed LocalSend GUI; i3 returns to normal |
 | Ranger send | Ctrl+Alt+2 to open ranger, mark files if needed, then `,s` | LocalSend device picker runs in ranger's terminal; ranger redraws afterwards. A selected directory is archived before sending |
 | Ranger receive | In ranger, enter the destination directory, then `,r` | Temporary receiver with the current directory as destination; stop it or finish a transfer to return to ranger |
-| Omnisearch | Super+Backslash | One flat, two-column Search menu with Find, Open, Tool, Go, Help, and System prefixes; Escape backs up one layer, Alt+B returns to Search, Escape at Search closes |
+| Omnisearch | Super+Backslash | One flat, searchable one-column task list. File and text search includes PDFs and notes; Search activity reopens results; Resume last review opens the newest saved file or PDF queue directly. Escape backs up one layer, Alt+B returns to Search, Escape at Search closes. |
 | Direct Rofi actions | Window, mark, workspace, display, and other selectors | Usually close on Escape and return to the i3 mode that launched them, unless that binding switches to normal |
 
 The Bumblebee status bar shows status and workspace names. A separate i3 bar shows
 binding-mode context; keeping them separate is an intentional reduction in status-bar
 clutter. The workspace selector temporarily reveals the mode bar and restores its previous
 hidden state afterwards.
+
+The detailed [Omnisearch workflow](OMNISEARCH_WORKFLOW.md) covers search and PDF
+review states. The [fresh-user UX review](I3_FRESH_USER_UX_REVIEW.md) is a
+historical audit and includes menu names and findings from before those flows
+were revised; use the charts and this guide for current navigation.
 
 ## Updates (2026-12-05)
 

@@ -11,24 +11,29 @@ digraph OmnisearchSearch {
   worker [label="Detached fd worker\nfilename: basename match\ntext: rg / fuzzy matching + pdftotext", fillcolor="#e0f2fe"];
   cache [label="Append one record per matching file\nrows + paths in search cache", fillcolor="#bfdbfe"];
   handoff [label="Fast: show results now\nSlow: release focus, notify; resume in Search activity", shape=diamond, fillcolor="#fef3c7"];
+  activity [label="Search activity\nopen running or saved results"];
   list [label="One Rofi file list for every type\nfilter and selected file persisted", fillcolor="#bfdbfe", penwidth=2];
   select [label="Shift+Enter: mark several\nEnter: create ordered review queue"];
   preview [label="Alt+P: quick text preview\nAlt+A: file actions"];
   review [label="Review N / total\nRofi text, PDF viewer, terminal Vim/Neovim, default app\nNext / Previous / Pause / Finish", fillcolor="#dcfce7"];
   external [label="External reader takes focus\nCtrl+Alt+Shift+Space: Next\nDunst menu: Again / Pause"];
-  resume [label="Search → Resume last review\ncontinue newest saved queue\nOr: Search activity → results → Alt+R"];
+  resume [label="Search → Resume last review\ncontinue newest saved queue directly"];
+  root [label="Search root menu", fillcolor="#bfdbfe"];
   scope [label="Alt+D / Alt+I in results\nrerun worker with changed scope"];
 
   entry -> location -> extension;
   extension -> matching [label="Text in files"];
   extension -> query [label="Files by name"];
   matching -> query -> worker -> cache -> handoff -> list;
-  handoff -> resume [label="background",style=dashed];
-  resume -> list [style=dashed];
+  handoff -> activity [label="background",style=dashed];
+  activity -> list [label="open results",style=dashed];
   list -> select -> review;
+  list -> review [label="Alt+R: resume this queue",style=dashed,constraint=false];
+  root -> resume -> review [style=dashed];
   list -> preview -> list;
   list -> scope -> worker;
   review -> external -> review;
-  review -> list [label="Esc / Finish"];
-  review -> resume [label="Pause",style=dashed];
+  review -> list [label="Esc / Finish, from results"];
+  review -> root [label="Esc / Finish, from root",constraint=false];
+  review -> resume [label="Pause; saved queue",style=dashed,constraint=false];
 }

@@ -159,7 +159,7 @@
 <!-- mode_system -->
 <g id="node59" class="node">
 <title>mode_system</title>
-<g id="a_node59"><a xlink:href="../../config.d/i3_mode.config#L266" xlink:title="System\n12 actions · 0 repeat">
+<g id="a_node59"><a xlink:href="../../config.d/i3_mode.config#L267" xlink:title="System\n12 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1130.5,-968C1130.5,-968 992.5,-968 992.5,-968 986.5,-968 980.5,-962 980.5,-956 980.5,-956 980.5,-938 980.5,-938 980.5,-932 986.5,-926 992.5,-926 992.5,-926 1130.5,-926 1130.5,-926 1136.5,-926 1142.5,-932 1142.5,-938 1142.5,-938 1142.5,-956 1142.5,-956 1142.5,-962 1136.5,-968 1130.5,-968"/>
 <text text-anchor="middle" x="1061.5" y="-950.8" font-family="DejaVu Sans" font-size="14.00">System</text>
 <text text-anchor="middle" x="1061.5" y="-935.8" font-family="DejaVu Sans" font-size="14.00">12 actions · 0 repeat</text>
@@ -176,7 +176,7 @@
 <!-- mode_toolkit -->
 <g id="node64" class="node">
 <title>mode_toolkit</title>
-<g id="a_node64"><a xlink:href="../../config.d/i3_mode.config#L379" xlink:title="Toolkit\n3 actions · 0 repeat">
+<g id="a_node64"><a xlink:href="../../config.d/i3_mode.config#L380" xlink:title="Toolkit\n3 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1126,-631C1126,-631 997,-631 997,-631 991,-631 985,-625 985,-619 985,-619 985,-601 985,-601 985,-595 991,-589 997,-589 997,-589 1126,-589 1126,-589 1132,-589 1138,-595 1138,-601 1138,-601 1138,-619 1138,-619 1138,-625 1132,-631 1126,-631"/>
 <text text-anchor="middle" x="1061.5" y="-613.8" font-family="DejaVu Sans" font-size="14.00">Toolkit</text>
 <text text-anchor="middle" x="1061.5" y="-598.8" font-family="DejaVu Sans" font-size="14.00">3 actions · 0 repeat</text>
@@ -193,10 +193,10 @@
 <!-- mode_display -->
 <g id="node77" class="node">
 <title>mode_display</title>
-<g id="a_node77"><a xlink:href="../../config.d/i3_mode.config#L619" xlink:title="Display\n17 actions · 14 repeat">
+<g id="a_node77"><a xlink:href="../../config.d/i3_mode.config#L620" xlink:title="Display\n16 actions · 13 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1656,-118C1656,-118 1509,-118 1509,-118 1503,-118 1497,-112 1497,-106 1497,-106 1497,-88 1497,-88 1497,-82 1503,-76 1509,-76 1509,-76 1656,-76 1656,-76 1662,-76 1668,-82 1668,-88 1668,-88 1668,-106 1668,-106 1668,-112 1662,-118 1656,-118"/>
 <text text-anchor="middle" x="1582.5" y="-100.8" font-family="DejaVu Sans" font-size="14.00">Display</text>
-<text text-anchor="middle" x="1582.5" y="-85.8" font-family="DejaVu Sans" font-size="14.00">17 actions · 14 repeat</text>
+<text text-anchor="middle" x="1582.5" y="-85.8" font-family="DejaVu Sans" font-size="14.00">16 actions · 13 repeat</text>
 </a>
 </g>
 </g>
@@ -1678,7 +1678,7 @@
 <!-- mode_RF_device -->
 <g id="node60" class="node">
 <title>mode_RF_device</title>
-<g id="a_node60"><a xlink:href="../../config.d/i3_mode.config#L304" xlink:title="Radio blocks\n2 actions · 0 repeat">
+<g id="a_node60"><a xlink:href="../../config.d/i3_mode.config#L305" xlink:title="Radio blocks\n2 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-1034C1647,-1034 1518,-1034 1518,-1034 1512,-1034 1506,-1028 1506,-1022 1506,-1022 1506,-1004 1506,-1004 1506,-998 1512,-992 1518,-992 1518,-992 1647,-992 1647,-992 1653,-992 1659,-998 1659,-1004 1659,-1004 1659,-1022 1659,-1022 1659,-1028 1653,-1034 1647,-1034"/>
 <text text-anchor="middle" x="1582.5" y="-1016.8" font-family="DejaVu Sans" font-size="14.00">Radio blocks</text>
 <text text-anchor="middle" x="1582.5" y="-1001.8" font-family="DejaVu Sans" font-size="14.00">2 actions · 0 repeat</text>
@@ -1695,7 +1695,7 @@
 <!-- mode_network -->
 <g id="node61" class="node">
 <title>mode_network</title>
-<g id="a_node61"><a xlink:href="../../config.d/i3_mode.config#L317" xlink:title="Network\n8 actions · 0 repeat">
+<g id="a_node61"><a xlink:href="../../config.d/i3_mode.config#L318" xlink:title="Network\n8 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-1094C1647,-1094 1518,-1094 1518,-1094 1512,-1094 1506,-1088 1506,-1082 1506,-1082 1506,-1064 1506,-1064 1506,-1058 1512,-1052 1518,-1052 1518,-1052 1647,-1052 1647,-1052 1653,-1052 1659,-1058 1659,-1064 1659,-1064 1659,-1082 1659,-1082 1659,-1088 1653,-1094 1647,-1094"/>
 <text text-anchor="middle" x="1582.5" y="-1076.8" font-family="DejaVu Sans" font-size="14.00">Network</text>
 <text text-anchor="middle" x="1582.5" y="-1061.8" font-family="DejaVu Sans" font-size="14.00">8 actions · 0 repeat</text>
@@ -1712,7 +1712,7 @@
 <!-- mode_bluetooth -->
 <g id="node62" class="node">
 <title>mode_bluetooth</title>
-<g id="a_node62"><a xlink:href="../../config.d/i3_mode.config#L337" xlink:title="Bluetooth\n9 actions · 0 repeat">
+<g id="a_node62"><a xlink:href="../../config.d/i3_mode.config#L338" xlink:title="Bluetooth\n9 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-911C1647,-911 1518,-911 1518,-911 1512,-911 1506,-905 1506,-899 1506,-899 1506,-881 1506,-881 1506,-875 1512,-869 1518,-869 1518,-869 1647,-869 1647,-869 1653,-869 1659,-875 1659,-881 1659,-881 1659,-899 1659,-899 1659,-905 1653,-911 1647,-911"/>
 <text text-anchor="middle" x="1582.5" y="-893.8" font-family="DejaVu Sans" font-size="14.00">Bluetooth</text>
 <text text-anchor="middle" x="1582.5" y="-878.8" font-family="DejaVu Sans" font-size="14.00">9 actions · 0 repeat</text>
@@ -1729,7 +1729,7 @@
 <!-- mode_terminal -->
 <g id="node63" class="node">
 <title>mode_terminal</title>
-<g id="a_node63"><a xlink:href="../../config.d/i3_mode.config#L359" xlink:title="Terminal\n7 actions · 0 repeat">
+<g id="a_node63"><a xlink:href="../../config.d/i3_mode.config#L360" xlink:title="Terminal\n7 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-971C1647,-971 1518,-971 1518,-971 1512,-971 1506,-965 1506,-959 1506,-959 1506,-941 1506,-941 1506,-935 1512,-929 1518,-929 1518,-929 1647,-929 1647,-929 1653,-929 1659,-935 1659,-941 1659,-941 1659,-959 1659,-959 1659,-965 1653,-971 1647,-971"/>
 <text text-anchor="middle" x="1582.5" y="-953.8" font-family="DejaVu Sans" font-size="14.00">Terminal</text>
 <text text-anchor="middle" x="1582.5" y="-938.8" font-family="DejaVu Sans" font-size="14.00">7 actions · 0 repeat</text>
@@ -1781,7 +1781,7 @@
 <!-- mode_capture -->
 <g id="node65" class="node">
 <title>mode_capture</title>
-<g id="a_node65"><a xlink:href="../../config.d/i3_mode.config#L408" xlink:title="Capture\n5 actions · 0 repeat">
+<g id="a_node65"><a xlink:href="../../config.d/i3_mode.config#L409" xlink:title="Capture\n5 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-487C1647,-487 1518,-487 1518,-487 1512,-487 1506,-481 1506,-475 1506,-475 1506,-457 1506,-457 1506,-451 1512,-445 1518,-445 1518,-445 1647,-445 1647,-445 1653,-445 1659,-451 1659,-457 1659,-457 1659,-475 1659,-475 1659,-481 1653,-487 1647,-487"/>
 <text text-anchor="middle" x="1582.5" y="-469.8" font-family="DejaVu Sans" font-size="14.00">Capture</text>
 <text text-anchor="middle" x="1582.5" y="-454.8" font-family="DejaVu Sans" font-size="14.00">5 actions · 0 repeat</text>
@@ -1798,7 +1798,7 @@
 <!-- mode_dictation -->
 <g id="node66" class="node">
 <title>mode_dictation</title>
-<g id="a_node66"><a xlink:href="../../config.d/i3_mode.config#L428" xlink:title="Dictation\n10 actions · 7 repeat">
+<g id="a_node66"><a xlink:href="../../config.d/i3_mode.config#L429" xlink:title="Dictation\n10 actions · 7 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1651.5,-553C1651.5,-553 1513.5,-553 1513.5,-553 1507.5,-553 1501.5,-547 1501.5,-541 1501.5,-541 1501.5,-523 1501.5,-523 1501.5,-517 1507.5,-511 1513.5,-511 1513.5,-511 1651.5,-511 1651.5,-511 1657.5,-511 1663.5,-517 1663.5,-523 1663.5,-523 1663.5,-541 1663.5,-541 1663.5,-547 1657.5,-553 1651.5,-553"/>
 <text text-anchor="middle" x="1582.5" y="-535.8" font-family="DejaVu Sans" font-size="14.00">Dictation</text>
 <text text-anchor="middle" x="1582.5" y="-520.8" font-family="DejaVu Sans" font-size="14.00">10 actions · 7 repeat</text>
@@ -1815,7 +1815,7 @@
 <!-- mode_screenshot -->
 <g id="node67" class="node">
 <title>mode_screenshot</title>
-<g id="a_node67"><a xlink:href="../../config.d/i3_mode.config#L445" xlink:title="Screenshot\n10 actions · 0 repeat">
+<g id="a_node67"><a xlink:href="../../config.d/i3_mode.config#L446" xlink:title="Screenshot\n10 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1651.5,-739C1651.5,-739 1513.5,-739 1513.5,-739 1507.5,-739 1501.5,-733 1501.5,-727 1501.5,-727 1501.5,-709 1501.5,-709 1501.5,-703 1507.5,-697 1513.5,-697 1513.5,-697 1651.5,-697 1651.5,-697 1657.5,-697 1663.5,-703 1663.5,-709 1663.5,-709 1663.5,-727 1663.5,-727 1663.5,-733 1657.5,-739 1651.5,-739"/>
 <text text-anchor="middle" x="1582.5" y="-721.8" font-family="DejaVu Sans" font-size="14.00">Screenshot</text>
 <text text-anchor="middle" x="1582.5" y="-706.8" font-family="DejaVu Sans" font-size="14.00">10 actions · 0 repeat</text>
@@ -1832,7 +1832,7 @@
 <!-- mode_recording -->
 <g id="node68" class="node">
 <title>mode_recording</title>
-<g id="a_node68"><a xlink:href="../../config.d/i3_mode.config#L467" xlink:title="Recording (desktop + mic, Shift hides overlays)\n9 actions · 0 repeat">
+<g id="a_node68"><a xlink:href="../../config.d/i3_mode.config#L468" xlink:title="Recording (desktop + mic, Shift hides overlays)\n9 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1745,-619C1745,-619 1420,-619 1420,-619 1414,-619 1408,-613 1408,-607 1408,-607 1408,-589 1408,-589 1408,-583 1414,-577 1420,-577 1420,-577 1745,-577 1745,-577 1751,-577 1757,-583 1757,-589 1757,-589 1757,-607 1757,-607 1757,-613 1751,-619 1745,-619"/>
 <text text-anchor="middle" x="1582.5" y="-601.8" font-family="DejaVu Sans" font-size="14.00">Recording (desktop + mic, Shift hides overlays)</text>
 <text text-anchor="middle" x="1582.5" y="-586.8" font-family="DejaVu Sans" font-size="14.00">9 actions · 0 repeat</text>
@@ -1849,9 +1849,9 @@
 <!-- mode_caffeine -->
 <g id="node69" class="node">
 <title>mode_caffeine</title>
-<g id="a_node69"><a xlink:href="../../config.d/i3_mode.config#L487" xlink:title="Caffeine\n2 actions · 0 repeat">
-<path fill="#dbeafe" stroke="#64748b" d="M1647,-679C1647,-679 1518,-679 1518,-679 1512,-679 1506,-673 1506,-667 1506,-667 1506,-649 1506,-649 1506,-643 1512,-637 1518,-637 1518,-637 1647,-637 1647,-637 1653,-637 1659,-643 1659,-649 1659,-649 1659,-667 1659,-667 1659,-673 1653,-679 1647,-679"/>
-<text text-anchor="middle" x="1582.5" y="-661.8" font-family="DejaVu Sans" font-size="14.00">Caffeine</text>
+<g id="a_node69"><a xlink:href="../../config.d/i3_mode.config#L488" xlink:title="Caffeine (Keep Screen Awake)\n2 actions · 0 repeat">
+<path fill="#dbeafe" stroke="#64748b" d="M1683,-679C1683,-679 1482,-679 1482,-679 1476,-679 1470,-673 1470,-667 1470,-667 1470,-649 1470,-649 1470,-643 1476,-637 1482,-637 1482,-637 1683,-637 1683,-637 1689,-637 1695,-643 1695,-649 1695,-649 1695,-667 1695,-667 1695,-673 1689,-679 1683,-679"/>
+<text text-anchor="middle" x="1582.5" y="-661.8" font-family="DejaVu Sans" font-size="14.00">Caffeine (Keep Screen Awake)</text>
 <text text-anchor="middle" x="1582.5" y="-646.8" font-family="DejaVu Sans" font-size="14.00">2 actions · 0 repeat</text>
 </a>
 </g>
@@ -1859,14 +1859,14 @@
 <!-- mode_toolkit&#45;&gt;mode_caffeine -->
 <g id="edge74" class="edge">
 <title>mode_toolkit&#45;&gt;mode_caffeine</title>
-<path fill="none" stroke="#2563eb" d="M1138.05,-622.83C1188.25,-631.36 1245,-641 1245,-641 1245,-641 1396.21,-648.64 1495.9,-653.68"/>
-<polygon fill="#2563eb" stroke="#2563eb" points="1495.82,-657.18 1505.98,-654.18 1496.17,-650.18 1495.82,-657.18"/>
+<path fill="none" stroke="#2563eb" d="M1138.05,-622.83C1188.25,-631.36 1245,-641 1245,-641 1245,-641 1363.43,-646.98 1459.78,-651.85"/>
+<polygon fill="#2563eb" stroke="#2563eb" points="1459.75,-655.35 1469.92,-652.36 1460.11,-648.36 1459.75,-655.35"/>
 <text text-anchor="middle" x="1275" y="-646.4" font-family="DejaVu Sans" font-size="12.00">Shift+c</text>
 </g>
 <!-- mode_keyboard -->
 <g id="node71" class="node">
 <title>mode_keyboard</title>
-<g id="a_node71"><a xlink:href="../../config.d/i3_mode.config#L513" xlink:title="Keyboard\n6 actions · 2 repeat">
+<g id="a_node71"><a xlink:href="../../config.d/i3_mode.config#L514" xlink:title="Keyboard\n6 actions · 2 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-298C1647,-298 1518,-298 1518,-298 1512,-298 1506,-292 1506,-286 1506,-286 1506,-268 1506,-268 1506,-262 1512,-256 1518,-256 1518,-256 1647,-256 1647,-256 1653,-256 1659,-262 1659,-268 1659,-268 1659,-286 1659,-286 1659,-292 1653,-298 1647,-298"/>
 <text text-anchor="middle" x="1582.5" y="-280.8" font-family="DejaVu Sans" font-size="14.00">Keyboard</text>
 <text text-anchor="middle" x="1582.5" y="-265.8" font-family="DejaVu Sans" font-size="14.00">6 actions · 2 repeat</text>
@@ -1883,7 +1883,7 @@
 <!-- mode_tool_reload -->
 <g id="node72" class="node">
 <title>mode_tool_reload</title>
-<g id="a_node72"><a xlink:href="../../config.d/i3_mode.config#L539" xlink:title="Reload\n3 actions · 0 repeat">
+<g id="a_node72"><a xlink:href="../../config.d/i3_mode.config#L540" xlink:title="Reload\n3 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-358C1647,-358 1518,-358 1518,-358 1512,-358 1506,-352 1506,-346 1506,-346 1506,-328 1506,-328 1506,-322 1512,-316 1518,-316 1518,-316 1647,-316 1647,-316 1653,-316 1659,-322 1659,-328 1659,-328 1659,-346 1659,-346 1659,-352 1653,-358 1647,-358"/>
 <text text-anchor="middle" x="1582.5" y="-340.8" font-family="DejaVu Sans" font-size="14.00">Reload</text>
 <text text-anchor="middle" x="1582.5" y="-325.8" font-family="DejaVu Sans" font-size="14.00">3 actions · 0 repeat</text>
@@ -1900,7 +1900,7 @@
 <!-- mode_kdeconnect -->
 <g id="node76" class="node">
 <title>mode_kdeconnect</title>
-<g id="a_node76"><a xlink:href="../../config.d/i3_mode.config#L602" xlink:title="KDE Connect\n5 actions · 0 repeat">
+<g id="a_node76"><a xlink:href="../../config.d/i3_mode.config#L603" xlink:title="KDE Connect\n5 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1647,-418C1647,-418 1518,-418 1518,-418 1512,-418 1506,-412 1506,-406 1506,-406 1506,-388 1506,-388 1506,-382 1512,-376 1518,-376 1518,-376 1647,-376 1647,-376 1653,-376 1659,-382 1659,-388 1659,-388 1659,-406 1659,-406 1659,-412 1653,-418 1647,-418"/>
 <text text-anchor="middle" x="1582.5" y="-400.8" font-family="DejaVu Sans" font-size="14.00">KDE Connect</text>
 <text text-anchor="middle" x="1582.5" y="-385.8" font-family="DejaVu Sans" font-size="14.00">5 actions · 0 repeat</text>
@@ -1962,14 +1962,14 @@
 <!-- mode_caffeine&#45;&gt;mode_toolkit -->
 <g id="edge182" class="edge">
 <title>mode_caffeine&#45;&gt;mode_toolkit</title>
-<path fill="none" stroke="#94a3b8" stroke-dasharray="5,2" d="M1505.9,-667.16C1433.11,-675.99 1334,-688 1334,-688 1334,-688 1305,-1512 1305,-1512 1305,-1512 1245,-1512 1245,-1512 1245,-1512 1216,-917 1216,-917 1216,-917 1116.43,-717.86 1077.68,-640.35"/>
+<path fill="none" stroke="#94a3b8" stroke-dasharray="5,2" d="M1469.7,-671.55C1404.11,-679.5 1334,-688 1334,-688 1334,-688 1305,-1512 1305,-1512 1305,-1512 1245,-1512 1245,-1512 1245,-1512 1216,-917 1216,-917 1216,-917 1116.43,-717.86 1077.68,-640.35"/>
 <polygon fill="#94a3b8" stroke="#94a3b8" points="1080.65,-638.48 1073.05,-631.1 1074.39,-641.61 1080.65,-638.48"/>
 <text text-anchor="middle" x="1275" y="-1515.4" font-family="DejaVu Sans" font-size="12.00">Enter</text>
 </g>
 <!-- mode_set_default_caffeine -->
 <g id="node70" class="node">
 <title>mode_set_default_caffeine</title>
-<g id="a_node70"><a xlink:href="../../config.d/i3_mode.config#L501" xlink:title="Set default caffeine\n2 actions · 0 repeat">
+<g id="a_node70"><a xlink:href="../../config.d/i3_mode.config#L502" xlink:title="Set default caffeine\n2 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M2104.5,-679C2104.5,-679 1974.5,-679 1974.5,-679 1968.5,-679 1962.5,-673 1962.5,-667 1962.5,-667 1962.5,-649 1962.5,-649 1962.5,-643 1968.5,-637 1974.5,-637 1974.5,-637 2104.5,-637 2104.5,-637 2110.5,-637 2116.5,-643 2116.5,-649 2116.5,-649 2116.5,-667 2116.5,-667 2116.5,-673 2110.5,-679 2104.5,-679"/>
 <text text-anchor="middle" x="2039.5" y="-661.8" font-family="DejaVu Sans" font-size="14.00">Set default caffeine</text>
 <text text-anchor="middle" x="2039.5" y="-646.8" font-family="DejaVu Sans" font-size="14.00">2 actions · 0 repeat</text>
@@ -1979,15 +1979,15 @@
 <!-- mode_caffeine&#45;&gt;mode_set_default_caffeine -->
 <g id="edge78" class="edge">
 <title>mode_caffeine&#45;&gt;mode_set_default_caffeine</title>
-<path fill="none" stroke="#2563eb" d="M1659.14,-658C1739.88,-658 1867.59,-658 1952.2,-658"/>
-<polygon fill="#2563eb" stroke="#2563eb" points="1952.29,-661.5 1962.29,-658 1952.29,-654.5 1952.29,-661.5"/>
+<path fill="none" stroke="#2563eb" d="M1695.1,-658C1774.38,-658 1879.28,-658 1952.19,-658"/>
+<polygon fill="#2563eb" stroke="#2563eb" points="1952.26,-661.5 1962.26,-658 1952.26,-654.5 1952.26,-661.5"/>
 <text text-anchor="middle" x="1876.5" y="-661.4" font-family="DejaVu Sans" font-size="12.00">s</text>
 </g>
 <!-- mode_set_default_caffeine&#45;&gt;mode_caffeine -->
 <g id="edge183" class="edge">
 <title>mode_set_default_caffeine&#45;&gt;mode_caffeine</title>
-<path fill="none" stroke="#94a3b8" stroke-dasharray="5,2" d="M1962.34,-666.9C1927.14,-671.01 1893,-675 1893,-675 1893,-675 1860,-675 1860,-675 1860,-675 1750.49,-668.27 1669.31,-663.28"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" points="1669.25,-659.77 1659.05,-662.65 1668.82,-666.75 1669.25,-659.77"/>
+<path fill="none" stroke="#94a3b8" stroke-dasharray="5,2" d="M1962.34,-666.9C1927.14,-671.01 1893,-675 1893,-675 1893,-675 1860,-675 1860,-675 1860,-675 1779.64,-670.06 1705.57,-665.51"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" points="1705.36,-661.99 1695.17,-664.87 1704.93,-668.97 1705.36,-661.99"/>
 <text text-anchor="middle" x="1876.5" y="-678.4" font-family="DejaVu Sans" font-size="12.00">Enter</text>
 </g>
 <!-- mode_keyboard&#45;&gt;mode_toolkit -->
@@ -2000,7 +2000,7 @@
 <!-- mode_non_HHKB -->
 <g id="node73" class="node">
 <title>mode_non_HHKB</title>
-<g id="a_node73"><a xlink:href="../../config.d/i3_mode.config#L555" xlink:title="non&#45;HHKB\n5 actions · 0 repeat">
+<g id="a_node73"><a xlink:href="../../config.d/i3_mode.config#L556" xlink:title="non&#45;HHKB\n5 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M2104,-265C2104,-265 1975,-265 1975,-265 1969,-265 1963,-259 1963,-253 1963,-253 1963,-235 1963,-235 1963,-229 1969,-223 1975,-223 1975,-223 2104,-223 2104,-223 2110,-223 2116,-229 2116,-235 2116,-235 2116,-253 2116,-253 2116,-259 2110,-265 2104,-265"/>
 <text text-anchor="middle" x="2039.5" y="-247.8" font-family="DejaVu Sans" font-size="14.00">non&#45;HHKB</text>
 <text text-anchor="middle" x="2039.5" y="-232.8" font-family="DejaVu Sans" font-size="14.00">5 actions · 0 repeat</text>
@@ -2017,7 +2017,7 @@
 <!-- mode_HHKB -->
 <g id="node74" class="node">
 <title>mode_HHKB</title>
-<g id="a_node74"><a xlink:href="../../config.d/i3_mode.config#L572" xlink:title="HHKB\n4 actions · 0 repeat">
+<g id="a_node74"><a xlink:href="../../config.d/i3_mode.config#L573" xlink:title="HHKB\n4 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M2104,-325C2104,-325 1975,-325 1975,-325 1969,-325 1963,-319 1963,-313 1963,-313 1963,-295 1963,-295 1963,-289 1969,-283 1975,-283 1975,-283 2104,-283 2104,-283 2110,-283 2116,-289 2116,-295 2116,-295 2116,-313 2116,-313 2116,-319 2110,-325 2104,-325"/>
 <text text-anchor="middle" x="2039.5" y="-307.8" font-family="DejaVu Sans" font-size="14.00">HHKB</text>
 <text text-anchor="middle" x="2039.5" y="-292.8" font-family="DejaVu Sans" font-size="14.00">4 actions · 0 repeat</text>
@@ -2034,7 +2034,7 @@
 <!-- mode_TEX -->
 <g id="node75" class="node">
 <title>mode_TEX</title>
-<g id="a_node75"><a xlink:href="../../config.d/i3_mode.config#L587" xlink:title="TEX\n4 actions · 0 repeat">
+<g id="a_node75"><a xlink:href="../../config.d/i3_mode.config#L588" xlink:title="TEX\n4 actions · 0 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M2104,-97C2104,-97 1975,-97 1975,-97 1969,-97 1963,-91 1963,-85 1963,-85 1963,-67 1963,-67 1963,-61 1969,-55 1975,-55 1975,-55 2104,-55 2104,-55 2110,-55 2116,-61 2116,-67 2116,-67 2116,-85 2116,-85 2116,-91 2110,-97 2104,-97"/>
 <text text-anchor="middle" x="2039.5" y="-79.8" font-family="DejaVu Sans" font-size="14.00">TEX</text>
 <text text-anchor="middle" x="2039.5" y="-64.8" font-family="DejaVu Sans" font-size="14.00">4 actions · 0 repeat</text>
@@ -2536,7 +2536,7 @@
 <!-- mode_ai -->
 <g id="node105" class="node">
 <title>mode_ai</title>
-<g id="a_node105"><a xlink:href="../../config.d/i3_mode.config#L1507" xlink:title="AI [batch, Enter back, Esc exit]\n9 actions · 9 repeat">
+<g id="a_node105"><a xlink:href="../../config.d/i3_mode.config#L1505" xlink:title="AI [batch, Enter back, Esc exit]\n9 actions · 9 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1687.5,-1214C1687.5,-1214 1477.5,-1214 1477.5,-1214 1471.5,-1214 1465.5,-1208 1465.5,-1202 1465.5,-1202 1465.5,-1184 1465.5,-1184 1465.5,-1178 1471.5,-1172 1477.5,-1172 1477.5,-1172 1687.5,-1172 1687.5,-1172 1693.5,-1172 1699.5,-1178 1699.5,-1184 1699.5,-1184 1699.5,-1202 1699.5,-1202 1699.5,-1208 1693.5,-1214 1687.5,-1214"/>
 <text text-anchor="middle" x="1582.5" y="-1196.8" font-family="DejaVu Sans" font-size="14.00">AI [batch, Enter back, Esc exit]</text>
 <text text-anchor="middle" x="1582.5" y="-1181.8" font-family="DejaVu Sans" font-size="14.00">9 actions · 9 repeat</text>
@@ -2553,7 +2553,7 @@
 <!-- mode_research -->
 <g id="node106" class="node">
 <title>mode_research</title>
-<g id="a_node106"><a xlink:href="../../config.d/i3_mode.config#L1527" xlink:title="Research [batch, Enter back, Esc exit]\n10 actions · 10 repeat">
+<g id="a_node106"><a xlink:href="../../config.d/i3_mode.config#L1525" xlink:title="Research [batch, Enter back, Esc exit]\n10 actions · 10 repeat">
 <path fill="#dbeafe" stroke="#64748b" d="M1712,-1274C1712,-1274 1453,-1274 1453,-1274 1447,-1274 1441,-1268 1441,-1262 1441,-1262 1441,-1244 1441,-1244 1441,-1238 1447,-1232 1453,-1232 1453,-1232 1712,-1232 1712,-1232 1718,-1232 1724,-1238 1724,-1244 1724,-1244 1724,-1262 1724,-1262 1724,-1268 1718,-1274 1712,-1274"/>
 <text text-anchor="middle" x="1582.5" y="-1256.8" font-family="DejaVu Sans" font-size="14.00">Research [batch, Enter back, Esc exit]</text>
 <text text-anchor="middle" x="1582.5" y="-1241.8" font-family="DejaVu Sans" font-size="14.00">10 actions · 10 repeat</text>

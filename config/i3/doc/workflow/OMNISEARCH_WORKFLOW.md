@@ -5,7 +5,6 @@ This documents the current behavior of `i3_rofi_omnisearch.sh`, `i3_pdf_menu.sh`
 - [Complete menu map](OMNISEARCH_OVERVIEW.svg)
 - [File and text search flow](OMNISEARCH_SEARCH.svg)
 - [PDF search flow](OMNISEARCH_PDF.svg)
-- [Before and updated flow comparison](OMNISEARCH_CURRENT_VS_PROPOSED.svg)
 
 ## 1. Complete menu map
 
@@ -84,6 +83,9 @@ also offers Next, Previous, Pause, and Finish. If Dunst actions are unavailable,
 the queue pauses. **Search → Resume last review** continues the newest saved
 file or PDF queue directly. Search activity → results → Alt+R still resumes a
 specific file queue.
+When a file queue is resumed from Search, its review menu opens at the saved
+file. Escape or Finish returns to Search; resuming from a results list returns
+to that list.
 
 **Search activity** lists running tasks first, followed by recent file/text
 results and saved PDF searches. Enter opens the current result snapshot; Alt+C
@@ -176,6 +178,7 @@ PDF results have two reading loops:
 | Files / Text results opened from activity | Build review queue | Return to Search (worker keeps running) | Return to Search activity (worker keeps running) |
 | Review queue | Open selected tool or advance | Return to Search (queue saved) | Return to results (queue saved) |
 | Search activity | Open selected results | Return to Search | Return to Search |
+| Resume last review | Continue the newest saved file/PDF queue directly | Return to Search | Return to Search |
 | Filename / Recent Files text preview | First 1000 → full file → results | Return to Search | Full file → first 1000 → results |
 | Recent Files, History, Bookmarks | Open selection | Return to Search | Return to Search |
 | PDF setup (query → location → match type) | Continue to next step | Return to Search | Return to previous setup step; query returns to Search |

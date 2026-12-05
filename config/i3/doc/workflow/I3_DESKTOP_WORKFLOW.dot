@@ -3,13 +3,13 @@ digraph I3DesktopWorkflow {
   node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=14, margin="0.18,0.12", color="#64748b", fillcolor="#f8fafc"];
   edge [fontname="DejaVu Sans", fontsize=12, color="#64748b", arrowsize=0.7];
 
-  start [label="i3 session starts\nauto display profile + applets + input + notifications\nlogin summary notification after 8 s", shape=oval, fillcolor="#dbeafe"];
+  start [label="i3 session starts\nauto display + hotplug watcher · applets and tray\ninput, auth/keyring, notifications · summary after 8 s", shape=oval, fillcolor="#dbeafe"];
   normal [label="NORMAL · i3 bindings\nBumblebee bar: status + workspace names\nSeparate mode bar: keyboard context", fillcolor="#bfdbfe", penwidth=2];
   start -> normal;
 
-  direct [label="Direct shortcuts\nFocus, move, resize, scratchpad, marks\nTerminal, apps, media, screenshots\nHelp: Super+Shift+/", fillcolor="#e0e7ff"];
+  direct [label="Direct shortcuts\nFocus, move, scratchpad, marks, workspaces\nTerminal, apps, media · Super+F12 stops recording\nHelp: Super+Shift+/", fillcolor="#e0e7ff"];
   modes [label="i3 modes\nEnter: parent (top level: normal)\nEsc: normal · batch actions can stay", fillcolor="#dbeafe"];
-  omni [label="Omnisearch · Super+Backslash\nFlat two-column Search menu\nEsc: local back · Alt+B: Search", fillcolor="#ede9fe"];
+  omni [label="Omnisearch · Super+Backslash\nFlat, searchable one-column menu\nEsc: local back · Alt+B: Search", fillcolor="#ede9fe"];
   ranger [label="Ranger · Ctrl+Alt+2\nNavigate, select, open-with, trash", fillcolor="#ccfbf1"];
   normal -> direct;
   normal -> modes;
@@ -17,23 +17,30 @@ digraph I3DesktopWorkflow {
   normal -> ranger;
 
   system [label="System · Ctrl+Alt+S\nNetwork, Bluetooth, radio, display, terminal\nUnmount selected/all, power, lock", fillcolor="#dbeafe"];
-  toolkit [label="Toolkit · Ctrl+Alt+T\nCapture, keyboard, caffeine, KDE Connect, reload\nLocalSend CLI: press l", fillcolor="#dbeafe"];
+  toolkit [label="Toolkit · Ctrl+Alt+T\nCapture/OCR, dictation, screenshot, recording\nKeyboard, caffeine, KDE Connect, reload, LocalSend", fillcolor="#dbeafe"];
   layout [label="Window + workspace modes\nGeometry, resize, marks, workspace save/restore", fillcolor="#dcfce7"];
   other_modes [label="Other modes\nMedia, notifications, backlight, bar, gaps, appearance", fillcolor="#fce7f3"];
   modes -> {system toolkit layout other_modes};
 
   state [label="System s\nDevices · Session · Background tabs\n⚠ attention summary, read-only", fillcolor="#e0f2fe"];
-  display [label="Display auto on/off/status + presets\nHotplug reapplies only while auto is on", fillcolor="#e0f2fe"];
+  display [label="Display · Super+Shift+X or System → d\ns: status · e: auto on · d: auto off\nManual presets pause auto; hotplug applies only while on", fillcolor="#e0f2fe"];
   system -> {state display};
+  bluetooth [label="Bluetooth · System → b\n1/2 connect/disconnect · Shift+1 reconnect\n3/4 discoverable · 5/6 power", fillcolor="#e0f2fe"];
+  unmount [label="Mounted drives · System → u / Shift+u\nSelect several or unmount all", fillcolor="#e0f2fe"];
+  system -> {bluetooth unmount};
+  capture [label="Screenshot · Toolkit → s\nWindow, focused window, output, all, GUI\nShift crops decorations or hides marked borders", fillcolor="#e0f2fe"];
+  record [label="Recording · Toolkit → r\n1 display · 2 region · 3 all · Shift hides overlays\n0 or Super+F12 stops", fillcolor="#e0f2fe"];
+  toolkit -> {capture record};
   toolkit -> local_cli;
   local_cli [label="LocalSend CLI\nFloating terminal for discovery / receiving", fillcolor="#99f6e4"];
 
-  omni_find [label="Find\nFiles, Grep, Documents, PDF search", fillcolor="#ddd6fe"];
+  omni_find [label="Find\nFiles by name, text in files (PDFs/notes)\nSearch activity, resume last review", fillcolor="#ddd6fe"];
   omni_open [label="Open\nApps, recent files, browser history/bookmarks", fillcolor="#ddd6fe"];
-  omni_other [label="Tool / Go / Help / System\nUtilities, navigation, key guide, cache, cancel", fillcolor="#ddd6fe"];
+  omni_other [label="Tool / Go / Help / maintenance\nPDF page search, navigation, key guide, cache, cancel", fillcolor="#ddd6fe"];
   omni -> {omni_find omni_open omni_other};
   pdf [label="PDF tasks\nBackground scan → attach / saved results\nPreview, review, cancel", fillcolor="#f3e8ff"];
-  omni_find -> pdf;
+  omni_find -> pdf [xlabel="PDF content / activity"];
+  omni_other -> pdf [xlabel="PDF utilities"];
 
   send [label=",s · Send selection\nLocalSend picker in ranger terminal\nDirectories archived before transfer", fillcolor="#99f6e4"];
   receive [label=",r · Receive here\nTemporary LocalSend receiver\nDestination = current ranger directory", fillcolor="#99f6e4"];

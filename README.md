@@ -394,7 +394,7 @@ Note: the term "window" used in this configuration actually refers to "container
       - Select default input device with rofi (`[d]`)
     - __Spotifyd Mode (`[s]`)__
       - Spotifyd control (e.g. enable, disable, reload) for spotifyd
-    - __MPV Mode (`[Shift]`+`[m]`)__
+    - __MPV Mode (`[m]`)__
       - MPV function (e.g. playlist)
 
 </details>

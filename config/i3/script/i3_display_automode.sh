@@ -44,12 +44,12 @@ case ${1:-} in
     enable)
         set_state on || exit 1
         "$script_dir/i3_display_operator.sh" auto "${2:-disable}" || exit $?
-        notify_state 'On · the current layout was updated; the next monitor plug or unplug will reapply it.'
         ;;
+    arm) set_state on ;;
     disable)
         set_state off || exit 1
         notify_state 'Off · monitor plug/unplug will not reapply the automatic layout.'
         ;;
     manual) set_state off ;;
-    *) printf 'Usage: %s {enabled|status|show|enable [conky]|disable|manual}\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s {enabled|status|show|enable [conky]|arm|disable|manual}\n' "$0" >&2; exit 2 ;;
 esac

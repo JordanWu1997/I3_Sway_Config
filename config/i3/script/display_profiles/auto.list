@@ -1,0 +1,7 @@
+# First matching profile wins. Failed applications try the next profile.
+# Add a new profile script here before generic; keep generic last.
+work
+home
+desktop
+legacy_single
+generic

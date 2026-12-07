@@ -2,6 +2,7 @@
 
 # ICON
 ICON="$HOME/.config/i3/share/64x64/monitor.png"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 display_run () {
     local description=$1 status
@@ -22,18 +23,9 @@ XRANDR_QUERY=$(xrandr --query) || {
     exit 1
 }
 eDP1=$(awk '$1 ~ /^eDP-?[0-9]+$/ && $2 ~ /^(connected|disconnected)$/ {print $1; exit}' <<< "$XRANDR_QUERY")
-HAS_INTERNAL_OUTPUT=${eDP1:+yes}
 [[ -n "$eDP1" ]] || eDP1=eDP-1
-eDP1_STATUS=$(awk -v output="$eDP1" '$1 == output {print $2; exit}' <<< "$XRANDR_QUERY")
 HDMI1=$(awk '$1 ~ /^HDMI-?1$/ && $2 ~ /^(connected|disconnected)$/ {print $1; exit}' <<< "$XRANDR_QUERY")
 [[ -n "$HDMI1" ]] || { [[ "$eDP1" == eDP1 ]] && HDMI1=HDMI1 || HDMI1=HDMI-1; }
-read -r HDMI1_STATUS HDMI1_WIDTH HDMI1_HEIGHT < <(
-    awk -v output="$HDMI1" '$1 == output {
-        if ($2 == "connected" && NF >= 5) print $2, $(NF-2), $NF
-        else print $2
-        exit
-    }' <<< "$XRANDR_QUERY"
-)
 
 # Wrong message
 show_wrong_usage_message () {
@@ -45,6 +37,7 @@ show_wrong_usage_message () {
 show_help_message () {
     echo "Usage:"
     echo "  i3_display_operator.sh [options] [conky]"
+    echo "  i3_display_operator.sh profile NAME [conky]"
     echo ""
     echo "OPTIONS"
     echo "  [eDP1]"
@@ -66,9 +59,11 @@ show_help_message () {
     echo "      [HDMI1_eDP1_joint]: activate eDP1 and HDMI1 in joint mode (HDMI1+eDP1)"
     echo "      [eDP1_HDMI1_mirror]: activate eDP1 and HDMi1 in mirror mode"
     echo "  [Preset/Auto]"
-    echo "      [auto]: use preset configuration"
-    echo "      [auto_in_office]: use preset configuration in office"
-    echo "      [auto_at_home]: use preset configuration at home"
+    echo "      [auto]: select the first matching profile from display_profiles/auto.list"
+    echo "      [profile NAME]: apply a named profile manually"
+    echo "      [select_profile]: choose a profile from auto.list in Rofi"
+    echo "      [auto_in_office]: apply the work profile"
+    echo "      [auto_at_home]: apply the home profile"
     echo "  [Interactive Selection]"
     echo "      [select_display_position]: select display position (top-left)"
     echo "      [select_display_mode]: select display mode"
@@ -97,13 +92,6 @@ reload_misc () {
     "$I3_SCRIPT/i3_picom_operator.sh" default
 }
 
-HDMI0_1440x810_60 () {
-    # Create new mode
-    xrandr --newmode "1440x810_60.00"  95.04  1440 1512 1664 1888  810 811 814 839  -HSync +Vsync
-    # Add new mode to HDMI1
-    xrandr --addmode "HDMI-0" "1440x810_60.00"
-}
-
 HDMI1_1912x960_60 () {
     # Create new mode
     xrandr --newmode "1912x960_60.00"  152.20  1912 2024 2232 2552  960 961 964 994  -HSync +Vsync
@@ -125,228 +113,66 @@ eDP1_1440x810_60 () {
     xrandr --addmode "${eDP1}" "1440x810_60.00"
 }
 
-restore_laptop_display () {
-    local display output_state
-    local -a displays=()
-
-    # Turn on the panel first. --auto only selects a preferred mode when
-    # enabling a disabled output; --preferred also resets an active panel.
-    if ! xrandr --output "$eDP1" --auto --primary --pos 0x0 --rotate normal --scale 1x1 ||
-       ! xrandr --output "$eDP1" --preferred --primary --pos 0x0 --rotate normal --scale 1x1; then
-        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $eDP1; other outputs were left on" --icon="$ICON" || true
-        return 1
-    fi
-    output_state=$(xrandr --query) || return 1
-    if ! awk -v output="$eDP1" '$1 == output && $2 == "connected" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {found=1} END {exit !found}' <<< "$output_state"; then
-        notify-send -a "i3 Displays" -u critical "Display change failed" "$eDP1 is not active; other outputs were left on" --icon="$ICON" || true
-        return 1
-    fi
-    mapfile -t displays < <(awk -v internal="$eDP1" '$1 != internal && $2 ~ /^(connected|disconnected)$/ && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1}' <<< "$output_state")
-    for display in "${displays[@]}"; do
-        xrandr --output "$display" --off || {
-            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not disable $display" --icon="$ICON" || true
-            return 1
-        }
-    done
-    notify-send -a "i3 Displays" -u low "Set Display" "$eDP1 laptop layout applied" --icon="$ICON" || true
-}
-
-safe_connected_display () {
-    local output=${1:-} quiet=${2:-} state
-
-    # A failed preset may have changed part of the layout; choose from a fresh snapshot.
-    XRANDR_QUERY=$(xrandr --query) || {
-        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not recheck display outputs; keeping the current layout" --icon="$ICON" || true
+# Profiles implement `match` and `apply`; their auto order is in auto.list.
+# Add a script and one list entry to support a new automatic layout.
+apply_profile () {
+    local name=$1 context=${2:-manual} profile status
+    [[ $name =~ ^[a-z][a-z0-9_]*$ ]] || {
+        printf 'Invalid display profile: %s\n' "$name" >&2
+        return 2
+    }
+    profile="$SCRIPT_DIR/display_profiles/$name.sh"
+    [[ -x $profile ]] || {
+        printf 'Missing display profile: %s\n' "$profile" >&2
         return 1
     }
-
-    # Prefer the internal panel on laptops. Otherwise keep an already visible
-    # primary output, then any visible output, before enabling a new one.
-    if ! awk -v selected="$output" '$1 == selected && $2 == "connected" {found=1} END {exit !found}' <<< "$XRANDR_QUERY"; then
-        output=$(awk '$2 == "connected" && $3 == "primary" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1; exit}' <<< "$XRANDR_QUERY")
-        [[ -n "$output" ]] || output=$(awk '$2 == "connected" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1; exit}' <<< "$XRANDR_QUERY")
-        [[ -n "$output" ]] || output=$(awk '$2 == "connected" {print $1; exit}' <<< "$XRANDR_QUERY")
-    fi
-    if [[ -z "$output" ]]; then
-        notify-send -a "i3 Displays" -u critical "Display change failed" "No connected display found; keeping the current layout" --icon="$ICON" || true
-        return 1
-    fi
-
-    # Never disable another output in an unfamiliar display arrangement.
-    if ! xrandr --output "$output" --auto --primary; then
-        notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $output; keeping the current layout" --icon="$ICON" || true
-        return 1
-    fi
-    state=$(xrandr --query) || return 1
-    if ! awk -v selected="$output" '$1 == selected && $2 == "connected" && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {found=1} END {exit !found}' <<< "$state"; then
-        notify-send -a "i3 Displays" -u critical "Display change failed" "$output did not become active; other outputs were left on" --icon="$ICON" || true
-        return 1
-    fi
-    [[ $quiet == quiet ]] ||
-        notify-send -a "i3 Displays" -u low "Set Display" "Safe layout: $output active; other outputs left unchanged" --icon="$ICON" || true
-}
-
-# Turn on every connected display that is still off, to the right of the rightmost
-# active display (extend mode). Displays that are already on keep their place.
-extend_new_outputs () {
-    local state anchor output
-    local -a added=()
-    state=$(xrandr --query) || return 1
-    anchor=$(awk '$2 == "connected" && match($0, /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/) {
-        split(substr($0, RSTART, RLENGTH), g, /[x+]/)
-        if (anchor == "" || g[1] + g[3] > right) {right = g[1] + g[3]; anchor = $1}
-    } END {print anchor}' <<< "$state")
-    while read -r output; do
-        if [[ -n $anchor ]]; then
-            xrandr --output "$output" --auto --right-of "$anchor"
-        else
-            xrandr --output "$output" --auto --primary
-        fi || {
-            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not turn on $output" --icon="$ICON" || true
-            return 1
-        }
-        added+=("$output")
-        anchor=$output
-    done < <(awk '$2 == "connected" && $0 !~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {print $1}' <<< "$state")
-    if (( ${#added[@]} )); then
-        notify-send -a "i3 Displays" -u low "Set Display" "Extended to ${added[*]}" --icon="$ICON" || true
+    if "$profile" apply; then
+        DISPLAY_CHANGED=1
+        PROFILE_APPLIED=1
+        notify-send -a 'i3 Displays' -u low "Display profile: $name" \
+            'Applied · auto layout remains on for monitor connection changes' --icon="$ICON" || true
     else
-        notify-send -a "i3 Displays" -u low "Set Display" "All connected displays are already on" --icon="$ICON" || true
-    fi
-}
-
-desktop_profile_matches () {
-    awk '
-        $2 == "connected" {count++; if ($1 == "DP-1" || $1 == "DP-2" || $1 == "HDMI-0") known++}
-        END {exit !(count == 3 && known == 3)}
-    ' <<< "$XRANDR_QUERY"
-}
-
-display_run_or_laptop () {
-    display_run "$@" || { safe_connected_display "$eDP1" quiet && extend_new_outputs; }
-}
-
-auto_adjust () {
-    local attempt
-
-    # An internal output briefly reported as disconnected during hotplug must
-    # never fall through to the hardcoded desktop profile.
-    if [[ "$HAS_INTERNAL_OUTPUT" == yes && "$eDP1_STATUS" != connected ]]; then
-        for (( attempt=0; attempt<5; attempt++ )); do
-            sleep 0.2
-            XRANDR_QUERY=$(xrandr --query) || return 1
-            eDP1_STATUS=$(awk -v output="$eDP1" '$1 == output {print $2; exit}' <<< "$XRANDR_QUERY")
-            [[ "$eDP1_STATUS" == connected ]] && break
-        done
-        if [[ "$eDP1_STATUS" != connected ]]; then
-            notify-send -a "i3 Displays" -u critical "Display change failed" "$eDP1 is not connected; keeping the current layout" --icon="$ICON" || true
-            return 1
+        status=$?
+        if [[ $context != auto ]]; then
+            notify-send -a 'i3 Displays' -u critical "Display profile failed: $name" \
+                'The layout could not be applied' --icon="$ICON" || true
         fi
+        return "$status"
     fi
+}
 
-    # External displays on any connector (HDMI, DP, USB-C dock ...)
-    local -a externals=()
-    [ "${eDP1_STATUS}" == 'connected' ] &&
-        mapfile -t externals < <(awk -v internal="$eDP1" '$2 == "connected" && $1 != internal {print $1}' <<< "$XRANDR_QUERY")
-
-    # Case 1a: Laptop + two or more external displays. Keep the current arrangement,
-    # keep the laptop panel on, and extend every newly connected display to the right.
-    if (( ${#externals[@]} > 1 )); then
-        # --auto leaves an active panel's mode alone; no --primary, so the primary stays
-        xrandr --output "$eDP1" --auto || {
-            notify-send -a "i3 Displays" -u critical "Display change failed" "Could not enable $eDP1" --icon="$ICON" || true
+auto_profile () {
+    local name profile list="$SCRIPT_DIR/display_profiles/auto.list"
+    [[ -r $list ]] || { printf 'Missing display profile list: %s\n' "$list" >&2; return 1; }
+    while IFS= read -r name || [[ -n $name ]]; do
+        [[ -n $name && $name != \#* ]] || continue
+        [[ $name =~ ^[a-z][a-z0-9_]*$ ]] || {
+            printf 'Invalid profile name in %s: %s\n' "$list" "$name" >&2
             return 1
         }
-        extend_new_outputs
-        return $?
-    fi
-
-    # Case 1b: Laptop + one external display. The profiles below were measured on
-    # HDMI and match by physical size, so they apply to any connector.
-    if (( ${#externals[@]} == 1 )); then
-        HDMI1=${externals[0]}
-        # xrandr reports the physical size (520mm x 290mm ...) only for a display
-        # that is on, and X does not turn on a newly plugged one. Extend it first so
-        # the profiles below can recognise it.
-        if ! awk -v output="$HDMI1" '$1 == output && $0 ~ /[0-9]+x[0-9]+\+[0-9]+\+[0-9]+/ {found=1} END {exit !found}' <<< "$XRANDR_QUERY"; then
-            xrandr --output "$eDP1" --auto --output "$HDMI1" --auto --right-of "$eDP1" &&
-                XRANDR_QUERY=$(xrandr --query)
+        profile="$SCRIPT_DIR/display_profiles/$name.sh"
+        if [[ ! -x $profile ]]; then
+            printf 'Missing display profile: %s\n' "$profile" >&2
+            continue
         fi
-        read -r _ HDMI1_WIDTH HDMI1_HEIGHT < <(awk -v output="$HDMI1" '$1 == output {
-            if (NF >= 5) print $2, $(NF-2), $NF; else print $2
-            exit
-        }' <<< "$XRANDR_QUERY")
-        # Rent: 520mm x 290mm, IOA 24': 520mm x 290mm
-        if [ "${HDMI1_WIDTH}" == "520mm" ] && [ "${HDMI1_HEIGHT}" == "290mm" ]; then
-            #notify-send -u low "Set Display Automatically" "IOA 24' connected" --icon="${ICON}"
-            # Adjust eDP1 & HDMI1
-            HDMI1_1920x1200_50; eDP1_1440x810_60
-            # Set-1: Locate eDP1 (1440x810) & HDMI1 (1920x1200)
-            #xrandr \
-                #--output "${HDMI1}" --mode 1920x1080 --pos 1440x0 --rotate normal --primary \
-                #--output "${eDP1}" --mode 1440x810_60.00 --pos 0x135 --rotate normal
-            # Set-2: Locate eDP1 (1440x810) & HDMI1 (1920x1080)
-            #xrandr \
-                #--output "${HDMI1}" --mode 1920x1200_50.00 --pos 1440x0 --rotate normal --primary \
-                #--output "${eDP1}" --mode 1440x810_60.00 --pos 0x195 --rotate normal
-            # Set-3: Locate eDP1 (auto) & HDMI1 (1920x1080)
-            display_run_or_laptop "Rent 24' layout applied" xrandr \
-                --output "${HDMI1}" --mode 1920x1080 --primary \
-                --output "${eDP1}" --auto --left-of ${HDMI1}
-            # Set-4: Disable eDP1 & enable HDMI1 (1920x1080)
-            #xrandr \
-               #--output "${HDMI1}" --mode 1920x1080 --rotate normal --primary \
-               #--output "${eDP1}" --off
-        # ACER 27': 600mm x 340mm
-        elif [ "${HDMI1_WIDTH}" == "600mm" ] && [ "${HDMI1_HEIGHT}" == "340mm" ]; then
-            # Adjust eDP1 & HDMI1
-            HDMI1_1920x1200_50; eDP1_1440x810_60
-            # Locate eDP1 & HDMI1
-            display_run_or_laptop "ACER 27' layout applied" xrandr \
-                --output "${eDP1}" --mode 1440x810_60.00 --pos 0x270 --rotate normal \
-                --output "${HDMI1}" --mode 1920x1200_50.00 --pos 1440x0 --rotate normal --primary
-        # Rent: 0mm x 0mm (unknown)
-        elif [ "${HDMI1_WIDTH}" == "0mm" ] && [ "${HDMI1_HEIGHT}" == "0mm" ]; then
-            # Adjust eDP1 & HDMI1
-            HDMI1_1920x1200_50; eDP1_1440x810_60
-            # Locate eDP1 & HDMI1 (extented)
-            display_run_or_laptop "External display layout applied" xrandr \
-                --output "${HDMI1}" --mode 1920x1200_50.00 --pos 1440x0 --rotate normal --primary \
-                --output "${eDP1}" --mode 1440x810_60.00 --pos 0x390 --rotate normal
-        # Other external display: extend to the right of the laptop panel
-        else
-            display_run_or_laptop "Extended to ${HDMI1}" xrandr --output "${eDP1}" --auto \
-                --output "${HDMI1}" --auto --primary --right-of "${eDP1}"
+        if "$profile" match; then
+            apply_profile "$name" auto && return 0
         fi
-        return
-    fi
+    done < "$list"
+    printf 'No display profile could be applied\n' >&2
+    notify-send -a 'i3 Displays' -u critical 'Display profile failed' \
+        'No automatic layout could be applied' --icon="$ICON" || true
+    return 1
+}
 
-    # Case 2: Laptop only
-    if [ "${eDP1_STATUS}" == 'connected' ]; then
-        restore_laptop_display
-        return $?
-    fi
-
-    # Case 3: No Laptop (PC at home 1 HDMI display + 2 DP displays)
-    if [[ "$HAS_INTERNAL_OUTPUT" != yes ]]; then
-        if ! desktop_profile_matches; then
-            safe_connected_display '' quiet || return $?
-            extend_new_outputs
-            return $?
-        fi
-        #notify-send -u low "Set Display Automatically" "Connect to DP-1 (normal), DP-4 (normal), HDMI-0 (right)" --icon="${ICON}"
-        #xrandr \
-            #--output "DP-1" --mode 1920x1080 --pos 0x280 --rotate inverted --brightness 0.9 --primary \
-            #--output "DP-4" --mode 1920x1200 --scale 0.8x0.8 --pos 0x1360 --rotate normal --brightness 1.0 \
-            #--output "HDMI-0" --mode 1360x768 --pos 1920x0 --rotate right --brightness 0.8
-
-        # Render HDMI0 in 1536x864 and display in 1920x1080 mode
-        display_run "Desktop display layout applied" xrandr \
-            --output "DP-1" --mode 1920x1080 --pos 0x840 --rotate inverted --brightness 0.9 --primary \
-            --output "DP-2" --mode 1920x1200 --scale 0.8x0.8 --pos 0x1920 --rotate normal --brightness 1.0 \
-            --output "HDMI-0" --mode 1920x1080 --scale-from 1536x864 --pos 1920x0 --rotate right --brightness 0.9 || { safe_connected_display '' quiet && extend_new_outputs; }
-        return $?
-    fi
+select_profile () {
+    local name list="$SCRIPT_DIR/display_profiles/auto.list"
+    [[ -r $list ]] || { printf 'Missing display profile list: %s\n' "$list" >&2; return 1; }
+    name=$(awk '/^[a-z][a-z0-9_]*$/ { print }' "$list" |
+        rofi -dmenu -i -no-custom -p 'Display profile' \
+            -mesg 'Apply now · auto selection runs on the next monitor connection change') || return 10
+    [[ -n $name ]] || return 10
+    apply_profile "$name"
 }
 
 # Keep output selection predictable: one connected output is selected silently,
@@ -618,33 +444,46 @@ display_operation () {
 
 # Main
 main () {
+    local conky=${2:-disable} status
     DISPLAY_CHANGED=0
+    PROFILE_APPLIED=0
 
     # Automatically setup display
     case $1 in
         "auto")
-            auto_adjust || return $?
+            auto_profile || return $?
             ;;
         "auto_in_office")
-            setup_monitors.sh auto_in_office || return $?
-            DISPLAY_CHANGED=1
+            apply_profile work || return $?
             ;;
         "auto_at_home")
-            setup_monitors.sh auto_at_home || return $?
-            DISPLAY_CHANGED=1
+            apply_profile home || return $?
+            ;;
+        "profile")
+            conky=${3:-disable}
+            apply_profile "${2:-}" || return $?
+            ;;
+        "select_profile")
+            select_profile || {
+                status=$?
+                [[ $status == 10 ]] && return 0
+                return "$status"
+            }
             ;;
         *)
             display_operation "$1" || return $?
     esac
 
-    # A successful manual layout change pauses the hotplug watcher. Cancelling
-    # a Rofi prompt, showing status, or mapping an input device leaves it alone.
-    if [[ $DISPLAY_CHANGED == 1 && $1 != auto && $1 != select_input_to_output ]]; then
-        "$(dirname -- "${BASH_SOURCE[0]}")/i3_display_automode.sh" manual || return $?
+    # A selected profile stays until the next connection change, when the
+    # watcher reruns auto selection. Other manual display edits still pause it.
+    if [[ $PROFILE_APPLIED == 1 ]]; then
+        "$SCRIPT_DIR/i3_display_automode.sh" arm || return $?
+    elif [[ $DISPLAY_CHANGED == 1 && $1 != select_input_to_output ]]; then
+        "$SCRIPT_DIR/i3_display_automode.sh" manual || return $?
     fi
 
     # Reload conky
-    [[ "$2" == "enable" ]] && reload_conky
+    [[ $conky == enable ]] && reload_conky
 
     # Miscellaneous
     sleep 1; reload_misc

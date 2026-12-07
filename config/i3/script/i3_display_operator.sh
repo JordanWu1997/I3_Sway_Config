@@ -17,6 +17,30 @@ display_run () {
     fi
 }
 
+# Keep at least one visible output when a manual command turns a display off.
+# Recheck immediately before changing it; the startup snapshot may be stale.
+display_off () {
+    local output=$1 state active_count target_active
+    state=$(xrandr --query) || {
+        notify-send -a 'i3 Displays' -u critical 'Display change failed' \
+            'Could not check active displays; no output was disabled' --icon="$ICON" || true
+        return 1
+    }
+    read -r active_count target_active < <(awk -v target="$output" '
+        $2 == "connected" && $0 ~ /[0-9]+x[0-9]+[+-][0-9]+[+-][0-9]+/ {
+            count++
+            if ($1 == target) selected=1
+        }
+        END { print count+0, selected+0 }
+    ' <<< "$state")
+    if (( target_active && active_count <= 1 )); then
+        notify-send -a 'i3 Displays' -u critical 'Display left on' \
+            "$output is the only active display" --icon="$ICON" || true
+        return 1
+    fi
+    display_run "$output disabled" xrandr --output "$output" --off
+}
+
 # Read one XRandR snapshot so connector names and connection states agree.
 XRANDR_QUERY=$(xrandr --query) || {
     notify-send -a "i3 Displays" -u critical "Display change failed" "Could not read display outputs" --icon="$ICON" || true
@@ -247,7 +271,7 @@ select_display_mode () {
             -mesg "$(display_target_hint)") || return 1
     [[ -n $selected_mode ]] || return 1
     if [[ $selected_mode == off ]]; then
-        display_run "$SELECTED_DISPLAY disabled" xrandr --output "$SELECTED_DISPLAY" --off
+        display_off "$SELECTED_DISPLAY"
     else
         display_run "$SELECTED_DISPLAY set to $selected_mode" xrandr --output "$SELECTED_DISPLAY" --mode "$selected_mode"
     fi
@@ -378,7 +402,11 @@ display_operation () {
             display_run "${HDMI1} activated (auto)" xrandr --output "${HDMI1}" --auto
             ;;
         "HDMI1_off")
-            display_run "${HDMI1} disabled" xrandr --output "${HDMI1}" --off
+            display_off "$HDMI1"
+            ;;
+        "HDMI1_1912x960_60")
+            HDMI1_1912x960_60
+            display_run "${HDMI1} set to 1912x960_60.00" xrandr --output "${HDMI1}" --mode "1912x960_60.00"
             ;;
         "HDMI1_1920x1200_50")
             HDMI1_1920x1200_50
@@ -395,7 +423,7 @@ display_operation () {
             display_run "${eDP1} activated (auto)" xrandr --output "${eDP1}" --auto
             ;;
         "eDP1_off")
-            display_run "${eDP1} disabled" xrandr --output "${eDP1}" --off
+            display_off "$eDP1"
             ;;
         "eDP1_1440x810_60")
             eDP1_1440x810_60

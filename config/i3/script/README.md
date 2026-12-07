@@ -46,8 +46,8 @@ Use `stop` to let FFmpeg finalize the MP4.
 Automatic layouts are ordered in `display_profiles/auto.list`. Each executable
 profile has two commands: `match` checks connected outputs and `apply` sets
 the layout. The first successful match is used; an apply failure tries the
-next profile. The order is work, home, known three-output desktop, legacy
-single-external layouts, then a safe generic fallback. `i3_display_operator.sh`
+next profile. The order is work, home, known three-output desktop, then a safe
+generic fallback. `i3_display_operator.sh`
 only dispatches profiles and handles manual display controls.
 
 To add a layout, copy an existing profile into `display_profiles/NAME.sh`,
@@ -65,8 +65,9 @@ and DP-3 are connected. It chooses home only when the laptop and HDMI-1 are
 connected, no other output is connected, and HDMI-1 reports the home monitor's physical
 size (`HOME_MONITOR_SIZE` in `home.sh`, initially `600mmx340mm` from the old
 ACER 27-inch rule). Change that value if `xrandr --query` reports a different
-size at home. A different two-screen monitor may match the legacy size profile;
-other arrangements use the generic fallback. You can still select either
+size at home. Other arrangements use the generic fallback. The old
+`legacy_single.sh` remains available by name from the command line, but is
+not part of automatic selection. You can still select either
 location profile manually with preset `1` or `2`.
 
 Auto layout is enabled and applied at i3 login. `Super+Shift+X` opens Display mode: `s`
@@ -76,6 +77,8 @@ A manual display adjustment (mode, position, orientation, etc.) disables auto
 layout; choosing a named profile keeps it enabled. Opening arandr also disables
 it. When auto layout is on, a monitor **connection
 or disconnection** triggers the hotplug watcher after a two-second quiet period.
+Manual Off commands check the current XRandR state and refuse to turn off the
+last active display.
 Manual layouts stay in place while it is off. `Ctrl+Alt+S`, then `s`, shows the
 state under Session toggles and the watcher under Background components. The
 state is stored per X11 display in the runtime directory and resets to on at

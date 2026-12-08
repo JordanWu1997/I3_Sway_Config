@@ -137,6 +137,7 @@ show_help_message () {
     echo "  [center_current]: make current window floating and move to center of monitor"
     echo "  [move_floating_to_corner] [top_left|top_right|bottom_left|bottom_right]: move focused floating window to a workspace corner"
     echo "  [toggle_sticky_current]: toggle current window stickiness"
+    echo "  [rename_title]: set the focused window's title text from a prompt (cancel does nothing)"
     echo "  [resize_to_input]: resize window to input width and height"
     echo "  X,Y,W,H accept pixels (150), ratios (0.5), fractions (1/2), or percentages (50%)"
     echo "  [move_floating_to_input]: move floating window to input X and Y"
@@ -884,6 +885,14 @@ window_operation () {
                 i3-msg "sticky toggle"
                 notify-send -a "i3 Windows" -u low 'Window stickiness' 'Could not read its previous state. Stickiness was toggled.' --icon="$ICON"
             fi
+            ;;
+        "rename_title")
+            NEW_TITLE=$(window_rofi_prompt -dmenu -p "New title name") || return 0
+            [[ -n ${NEW_TITLE} ]] || return 0
+            # Quote the text so ";" or "," in it cannot run further i3 commands
+            NEW_TITLE=${NEW_TITLE//\\/\\\\}
+            NEW_TITLE=${NEW_TITLE//\"/\\\"}
+            i3-msg "title_format \"${NEW_TITLE}\"" > /dev/null
             ;;
         "show_geometry")
             FOCUS_WINDOW_ID=$(xdotool getwindowfocus)

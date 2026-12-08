@@ -24,7 +24,7 @@ show_help_message () {
     echo "  i3_workspace_operator.sh [operations]"
     echo ""
     echo "OPERATIONS"
-    echo "  [rename]: rename current workspace"
+    echo "  [rename_current]: rename current workspace"
     echo "  [kill_current]: confirm, save, and close windows in current workspace"
     echo "  [goto]: goto selected workspace"
     echo "  [goto_with_input]: goto input workspace"
@@ -36,13 +36,15 @@ show_help_message () {
     echo "  [move_workspace_and_focus]: move workspace and focus to output display"
     echo "  [swap]: swap current workspace with selected workspace"
     echo "  [kill]: confirm, save, and close windows in selected workspace"
+    echo "  [save_current]: save layout in current workspace"
+    echo "  [restore_current]: restore layout in current workspace"
     echo "  [save]: save layout in selected workspace"
     echo "  [restore]: restore layout in selected workspace"
     echo "  [swap_with_input]: swap current workspace with input name"
-    echo "  [swap_with_index]: swap current workspace with index (start from 0)"
+    echo "  [swap_with_index]: swap current workspace with index (1 to the number of names in the workspace list)"
     echo "  [swap_next]: swap current workspace with next workspace"
     echo "  [swap_prev]: swap current workspace with previous workspace"
-    echo "  [save_all]: save layout in all workspaces"
+    echo "  [save_all]: save layout in all open workspaces"
     echo "  [restore_all]: restore layout in all workspaces"
 }
 
@@ -87,6 +89,16 @@ confirm_workspace_close () {
     [[ $choice == 'Save layout and close all windows' ]]
 }
 
+# Report a save/restore result: notify_layout ACTION WORKSPACE STATUS
+notify_layout () {
+    local icon="$HOME/.config/i3/share/64x64/notification.png"
+    if [[ $3 == 0 ]]; then
+        notify-send -a 'i3 Workspace' -u low "Layout ${1}d" "$2" --icon="$icon"
+    else
+        notify-send -a 'i3 Workspace' -u critical "Layout not ${1}d" "$2" --icon="$icon"
+    fi
+}
+
 save_and_close_focused_workspace () {
     if ! i3-resurrect save; then
         notify-send -a 'i3 Workspace' -u critical 'Workspace not closed' \
@@ -111,10 +123,14 @@ workspace_operation () {
             save_and_close_focused_workspace
             ;;
         "save_current")
+            WS=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
             i3-resurrect save
+            notify_layout save "$WS" $?
             ;;
         "restore_current")
+            WS=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
             i3-resurrect restore
+            notify_layout restore "$WS" $?
             ;;
         # For selected workspace
         "goto")
@@ -194,12 +210,14 @@ workspace_operation () {
             WS=$(workspace_rofi -dmenu -i -config ${ROFI_SELECTOR_CONFIG} -input ${WS_NAME_LIST} -p "Save WS")
             if [[ ! -z ${WS} ]]; then
                 i3-resurrect save -w "$WS"
+                notify_layout save "$WS" $?
             fi
             ;;
         "restore")
             WS=$(workspace_rofi -dmenu -i -config ${ROFI_SELECTOR_CONFIG} -input ${WS_NAME_LIST} -p "Restore WS")
             if [[ ! -z ${WS} ]]; then
                 i3-resurrect restore -w "$WS"
+                notify_layout restore "$WS" $?
             fi
             ;;
         "swap_with_input")
@@ -209,7 +227,7 @@ workspace_operation () {
             fi
             ;;
         "swap_with_index")
-            if (( $2 <= ${MAX_NUM_WS} )); then
+            if [[ $2 =~ ^[0-9]+$ ]] && (( $2 >= 1 && $2 <= MAX_NUM_WS )); then
                 INDEX=$(( $2 - 1 ))
                 i3-workspace-swap -d "${WS_ARRAY[${INDEX}]}"
             else
@@ -236,17 +254,28 @@ workspace_operation () {
             ;;
         # For all workspaces
         "save_all")
-            # Loop all defined workspaces
-            counter=0
-            for WS in "${WS_ARRAY[@]}"; do
-                i3-resurrect save -w "$WS"
-            done
+            # Loop open workspaces only, so layouts saved for closed ones are kept
+            failed=()
+            while IFS= read -r WS; do
+                i3-resurrect save -w "$WS" || failed+=("$WS")
+            done < <(i3-msg -t get_workspaces | jq -r '.[].name')
+            if (( ${#failed[@]} )); then
+                notify_layout save "Failed: ${failed[*]}" 1
+            else
+                notify_layout save "All open workspaces" 0
+            fi
             ;;
         "restore_all")
             # Loop all defined workspaces
+            failed=()
             for WS in "${WS_ARRAY[@]}"; do
-                i3-resurrect restore -w "$WS"
+                i3-resurrect restore -w "$WS" || failed+=("$WS")
             done
+            if (( ${#failed[@]} )); then
+                notify_layout restore "Failed: ${failed[*]}" 1
+            else
+                notify_layout restore "All saved workspaces" 0
+            fi
             ;;
         *)
             show_wrong_usage_message

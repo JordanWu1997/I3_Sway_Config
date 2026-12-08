@@ -55,12 +55,14 @@ procmsg() {
     STATE=off
   else
    if [[ "${STATE}" == "on" ]]; then
-      if [[ "${1}" =~ ^string ]]; then
-        case "${1}" in
+      # dbus-monitor indents arguments; drop the indent, keep the rest verbatim
+      local arg=${1#"${1%%[![:space:]]*}"}
+      if [[ "${arg}" =~ ^string ]]; then
+        case "${arg}" in
           "string \"urgency\"") ;;
           "string \"sender-pid\"") ;;
           *)
-            MSGBUF+=("${1},")
+            MSGBUF+=("${arg},")
           ;;
         esac
       fi

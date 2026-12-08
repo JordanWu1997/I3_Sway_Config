@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-COL_WAL=$(expr $(awk '$0~/Startup-Wal/{print NR}' ~/.config/i3/config) + 1)
+COL_WAL=$(awk '$0~/Startup-Wal/{print NR + 1; exit}' ~/.config/i3/config)
 ICON="$HOME/.config/i3/share/64x64/paint_palette.png"
 
 # Parse input arguments
@@ -28,6 +28,12 @@ show_help_message () {
 }
 
 wal_operation () {
+    # The startup wallpaper line is the one after the "Startup-Wal" marker; never
+    # run the sed edits below without it (an empty line number edits every line)
+    if [[ ! $COL_WAL =~ ^[0-9]+$ || $(grep -c 'Startup-Wal' "$HOME/.config/i3/config") -ne 1 ]]; then
+        WAL_ERROR="No single 'Startup-Wal' marker line in ~/.config/i3/config"
+        return 1
+    fi
     local wallpaper
     case $OPERATION in
         "enable_16_color_wal")
@@ -57,7 +63,8 @@ wal_operation () {
             ;;
         "disable_wal_and_apply_template")
             # Apply templates
-            "$I3_SCRIPT/i3_apply_template_theme.sh" || return 1
+            # Status 130: the template picker was cancelled
+            "$I3_SCRIPT/i3_apply_template_theme.sh" || return $?
             # Set default wallpaper only
             sed -i "$COL_WAL s/.*/exec \-\-no\-startup\-id feh \-\-bg\-scale \$HOME\/\.config\/i3\/share\/default_wallpaper/" "$HOME/.config/i3/config" || return 1
             WAL_MESSAGE="Template theme applied; startup pywal disabled"
@@ -76,6 +83,8 @@ if wal_operation "$OPERATION"; then
     notify-send -a "i3 Theme" -u low "Theme Mode" "$WAL_MESSAGE" --icon="$ICON" || true
 else
     status=$?
-    notify-send -a "i3 Theme" -u critical "Theme change failed" "$OPERATION" --icon="$ICON" || true
+    # Cancelled by the user: nothing changed, nothing to report
+    (( status == 130 )) && exit 0
+    notify-send -a "i3 Theme" -u critical "Theme change failed" "${WAL_ERROR:-$OPERATION}" --icon="$ICON" || true
     exit "$status"
 fi

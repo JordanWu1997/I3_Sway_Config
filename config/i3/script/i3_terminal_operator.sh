@@ -53,9 +53,18 @@ terminal_operation () {
                 return
             fi
             # Set new terminal as default
-            COL=$(grep -n -m 1 -w '^set $terminal' "${I3_CONFIG}" 2> /dev/null | cut -d: -f1)
-            echo $COL
-            sed -i "$COL s/.*/set \$terminal $NEW_TERMINAL/" "${I3_CONFIG}" || return 1
+            # Replace only the first `set $terminal` line; refuse if there is none
+            if ! grep -qE '^set \$terminal( |$)' "${I3_CONFIG}" 2> /dev/null; then
+                notify-send -a 'i3 Terminal' -u critical 'Default terminal not changed' \
+                    "No 'set \$terminal' line found in ${I3_CONFIG}" --icon="$ICON"
+                return 1
+            fi
+            TMP_CONFIG=$(mktemp) || return 1
+            NEW_TERMINAL="$NEW_TERMINAL" awk '!done && /^set \$terminal( |$)/ { print "set $terminal " ENVIRON["NEW_TERMINAL"]; done = 1; next } { print }' \
+                "${I3_CONFIG}" > "$TMP_CONFIG" && cat "$TMP_CONFIG" > "${I3_CONFIG}"
+            RC=$?
+            rm -f "$TMP_CONFIG"
+            (( RC == 0 )) || return 1
             # Reload configuration
             i3-msg reload >/dev/null || return 1
             # Notification
@@ -91,10 +100,12 @@ terminal_operation () {
             tmux list-sessions -F '#S' | grep -q -x -E "$TMUX_SESSION_NAME"
             # Get attached TMUX session name
             if [ $? -eq 0 ]; then
-                echo "tmux a -t ${TMUX_SESSION_NAME}" | xclip -i
+                CAPTURED_CMD="tmux a -t ${TMUX_SESSION_NAME}"
             else
-                echo ${FOCUS_WD_NAME} | cut -d= -f2 |  cut -d\" -f2 | xclip -i
+                CAPTURED_CMD=$(echo ${FOCUS_WD_NAME} | cut -d= -f2 |  cut -d\" -f2)
             fi
+            printf '%s' "$CAPTURED_CMD" | xclip -selection clipboard
+            notify-send -a 'i3 Terminal' -u low 'Command copied to clipboard' "$CAPTURED_CMD" --icon="$ICON"
             ;;
         *)
             show_wrong_usage_message

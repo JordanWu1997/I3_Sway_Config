@@ -12,9 +12,9 @@ show_help_message () {
     echo "  i3_backlight_operator.sh [operations] [backlight_levels]"
     echo ""
     echo "OPERATIONS"
-    echo "  [set_focused_display_backlight_with_rofi]: set focused output backlight to input value [0~100]"
-    echo "  [set_all_connected_displays_backlight_with_rofi]: set all connected outputs backlight to input value [0~100]"
-    echo "  [set_xbacklight_with_rofi]: set xbacklight to input value [0~100]"
+    echo "  [set_focused_display_backlight_with_rofi]: set focused output backlight to input value [10~100]"
+    echo "  [set_all_connected_displays_backlight_with_rofi]: set all connected outputs backlight to input value [10~100]"
+    echo "  [set_xbacklight_with_rofi]: set xbacklight to input value [1~100]"
     echo "  [set_xbacklight]: set xbacklight to argument backlight_levels"
     echo "  [inc_xbacklight]: increase xbacklight in amount argument backlight_levels"
     echo "  [dec_xbacklight]: decrease xbacklight in amount argument backlight_levels"
@@ -30,30 +30,37 @@ show_xbacklight () {
     command -v brightnessctl && printf -v BACKLIGHT "%0.0f" "$(brightnessctl | grep 'Current brightness' | tr '()%' '\n\n ' | awk 'NR==2 {print $1}')"
     # Send notification
     ICON="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
-    NOTIFY_SEND_VERSION=$(notify-send -v | tr ' ' '\n' | grep '\.' | cut -d. -f 2)
-    if (( $(echo ${NOTIFY_SEND_VERSION}) > 7 | bc -l )); then
-        NOTIFY_ID=19970920
-        notify-send -r ${NOTIFY_ID} -u low -a "i3 Displays" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
-    else
-        notify-send -u low -a "i3 Displays" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
+    # The stack tag makes dunst replace the previous brightness popup instead of stacking
+    notify-send -u low -a "i3 Displays" -h string:x-dunst-stack-tag:brightness \
+        -h "int:value:${BACKLIGHT}" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
+}
+
+# Ask for a brightness level with rofi and print it, clamped to [MIN, 100].
+# Prints nothing on cancel; notifies and fails on input that is not a number.
+read_level_with_rofi () {
+    local prompt=$1 min=$2 level
+    level=$(rofi -dmenu -p "${prompt}")
+    [[ -z ${level} ]] && return 1
+    if [[ ! ${level} =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+        notify-send -u low -a "i3 Displays" "Brightness not changed" \
+            "'${level}' is not a number between ${min} and 100" --icon="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
+        return 1
     fi
+    if (( $(echo "${level} < ${min}" | bc -l) )); then
+        level=${min}
+    elif (( $(echo "${level} > 100" | bc -l) )); then
+        level=100
+    fi
+    echo "${level}"
 }
 
 backlight_operation () {
     case $1 in
         "set_focused_display_backlight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(rofi -dmenu -p "Set focused display backlight to [0~100]")
-            if [[ -z ${INPUT_LEVEL} ]]; then
-                return
-            fi
-            if (( $(echo "${INPUT_LEVEL} < 0" | bc -l) )); then
-                INPUT_LEVEL=1
-            elif (( $(echo "${INPUT_LEVEL} > 100" | bc -l) )); then
-                INPUT_LEVEL=100
-            fi
+            INPUT_LEVEL=$(read_level_with_rofi "Set focused display backlight to [10~100]" 10) || return
             # Get focues output display
-            INPUT_LEVEL=$(echo "scale=1; ${INPUT_LEVEL}/100" | bc)
+            INPUT_LEVEL=$(echo "scale=2; ${INPUT_LEVEL}/100" | bc)
             FOCUS_OUTPUT=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).output')
             # Set backlight
             xrandr \
@@ -62,16 +69,8 @@ backlight_operation () {
             ;;
         "set_all_connected_displays_backlight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(rofi -dmenu -p "Set all connected displays backlight to [0~100]")
-            if [[ -z ${INPUT_LEVEL} ]]; then
-                return
-            fi
-            if (( $(echo "${INPUT_LEVEL} < 0" | bc -l) )); then
-                INPUT_LEVEL=1
-            elif (( $(echo "${INPUT_LEVEL} > 100" | bc -l) )); then
-                INPUT_LEVEL=100
-            fi
-            INPUT_LEVEL=$(echo "scale=1; ${INPUT_LEVEL}/100" | bc)
+            INPUT_LEVEL=$(read_level_with_rofi "Set all connected displays backlight to [10~100]" 10) || return
+            INPUT_LEVEL=$(echo "scale=2; ${INPUT_LEVEL}/100" | bc)
             for FOCUS_OUTPUT in $(xrandr | grep ' connected' | awk '{print $1}'); do
                 # Set backlight
                 xrandr \
@@ -81,15 +80,7 @@ backlight_operation () {
             ;;
         "set_xbacklight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(rofi -dmenu -p "Set xbacklight to [0~100]")
-            if [[ -z ${INPUT_LEVEL} ]]; then
-                return
-            fi
-            if (( $(echo "${INPUT_LEVEL} < 0" | bc -l) )); then
-                INPUT_LEVEL=1
-            elif (( $(echo "${INPUT_LEVEL} > 100" | bc -l) )); then
-                INPUT_LEVEL=100
-            fi
+            INPUT_LEVEL=$(read_level_with_rofi "Set xbacklight to [1~100]" 1) || return
             # Set backlight
             command -v xbacklight && xbacklight -set "${INPUT_LEVEL}"
             command -v brightnessctl && brightnessctl set "${INPUT_LEVEL}%"

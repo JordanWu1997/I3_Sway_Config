@@ -1863,7 +1863,8 @@ case "$MODE" in
             [[ $? -ne 0 || -z "$EXPR" ]] && break
 
             # Pass input as data and allow only arithmetic and math functions.
-            RESULT=$(python3 - "$EXPR" <<'PY'
+            # Time-limited: e.g. 9**9**9 would otherwise run (and hang the menu) for hours.
+            RESULT=$(timeout 3 python3 - "$EXPR" <<'PY'
 import ast
 import math
 import operator
@@ -1901,6 +1902,10 @@ except (ArithmeticError, SyntaxError, TypeError, ValueError, OverflowError):
     print('Error: Invalid Expression')
 PY
 )
+            if [[ $? -eq 124 ]]; then
+                notify 'Calculation took too long' 4000
+                RESULT='Error: Calculation took too long (over 3 s)'
+            fi
 
             # Display the result
             ACTION=$(printf "📋 Copy to clipboard\n🔙 Edit expression" | rofi_menu "= $RESULT" -no-custom)

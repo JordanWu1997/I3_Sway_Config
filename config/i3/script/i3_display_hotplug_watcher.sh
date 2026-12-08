@@ -37,7 +37,8 @@ stdbuf -oL xev -root -event randr | while IFS= read -r line; do
     while IFS= read -r -t "$SETTLE_SECONDS" line; do :; done
     current=$(connected_outputs)
     [[ $current == "$last" ]] && continue
-    last=$current
-    "$AUTO_MODE" enabled || continue
-    "$DISPLAY_OPERATOR" auto "$CONKY_STARTUP"
+    "$AUTO_MODE" enabled || { last=$current; continue; }
+    # Remember the outputs only once a layout was applied, so a failed `auto`
+    # is retried on the next RandR event
+    "$DISPLAY_OPERATOR" auto "$CONKY_STARTUP" && last=$current
 done

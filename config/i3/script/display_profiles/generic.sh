@@ -35,6 +35,12 @@ case ${1:-} in
             done
             profile_connected "$internal" || { printf '%s is disconnected; keeping layout\n' "$internal" >&2; exit 1; }
         fi
+        # Drop unplugged outputs first, so new ones are not placed next to them
+        profile_stale_outputs_off
+        if (( ${#PROFILE_STALE_ARGS[@]} )); then
+            xrandr "${PROFILE_STALE_ARGS[@]}" || exit 1
+            profile_refresh || exit 1
+        fi
         if [[ -n $internal ]] && profile_connected "$internal"; then
             mapfile -t externals < <(profile_connected_externals "$internal")
             if (( ${#externals[@]} == 0 )); then

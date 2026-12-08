@@ -255,7 +255,7 @@ desc_xwindow_tool_packages () {
     echo "X-window tool packages including:"
     echo "-- Display manager: arandr"
     echo "-- Window controller: wmctrl"
-    echo "-- Screen: xbacklight, redshift, i3lock, xss-lock, xcolor"
+    echo "-- Screen: xbacklight, brightnessctl, redshift, i3lock, xss-lock, xcolor"
     echo "-- Mouse: imwheel, libinput, unclutter-xfixes, warpd, xzoom (magnifier)"
     echo "-- GTK settings: xsettingsd (live theme/cursor changes for GTK apps)"
     echo "-- Keyboard: xdotool, xset, numlockx, screenkey"
@@ -269,8 +269,8 @@ install_xwindow_tool_packages () {
     sudo apt install -y arandr
     # Window controller: wmctrl
     sudo apt install -y wmctrl
-    # Screen: xbacklight, redshift, i3lock, xss-lock
-    sudo apt install -y xbacklight redshift i3lock xss-lock
+    # Screen: xbacklight with brightnessctl fallback, redshift, i3lock, xss-lock
+    sudo apt install -y xbacklight brightnessctl redshift i3lock xss-lock
     ## Screen: xcolor
     #cargo install xcolor
     # Mouse: imwheel, unclutter-xfixes, libinput

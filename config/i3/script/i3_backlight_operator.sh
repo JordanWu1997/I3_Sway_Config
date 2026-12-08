@@ -14,25 +14,98 @@ show_help_message () {
     echo "OPERATIONS"
     echo "  [set_focused_display_backlight_with_rofi]: set focused output backlight to input value [10~100]"
     echo "  [set_all_connected_displays_backlight_with_rofi]: set all connected outputs backlight to input value [10~100]"
-    echo "  [set_xbacklight_with_rofi]: set xbacklight to input value [1~100]"
-    echo "  [set_xbacklight]: set xbacklight to argument backlight_levels"
-    echo "  [inc_xbacklight]: increase xbacklight in amount argument backlight_levels"
-    echo "  [dec_xbacklight]: decrease xbacklight in amount argument backlight_levels"
-    echo "  [show_xbacklight]: show current xbacklight backlight levels"
+    echo "  [set_xbacklight_with_rofi]: set hardware backlight to input value [1~100]"
+    echo "  [set_xbacklight]: set hardware backlight to argument backlight_levels"
+    echo "  [inc_xbacklight]: increase hardware backlight by argument backlight_levels"
+    echo "  [dec_xbacklight]: decrease hardware backlight by argument backlight_levels"
+    echo "  [show_xbacklight]: show current hardware backlight level"
     echo ""
     echo "BACKLIGHT_LEVELS"
     echo "  [0~100]: number between 0 and 100"
 }
 
+ICON="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
+
+backlight_error () {
+    printf '%s\n' "$1" >&2
+    notify-send -u critical -a 'i3 Displays' 'Brightness not changed' "$1" --icon="$ICON" || true
+    return 1
+}
+
+read_xbacklight () {
+    local value
+    command -v xbacklight >/dev/null 2>&1 || return 1
+    value=$(xbacklight 2>/dev/null) || return 1
+    [[ $value =~ ^[0-9]+([.][0-9]+)?$ ]] || return 1
+    printf '%.0f\n' "$value"
+}
+
+read_brightnessctl () {
+    local info value
+    command -v brightnessctl >/dev/null 2>&1 || return 1
+    info=$(brightnessctl -m -c backlight info 2>/dev/null) || return 1
+    value=$(awk -F, 'NR == 1 { gsub(/%/, "", $4); if ($4 ~ /^[0-9]+$/) print $4 }' <<< "$info")
+    [[ -n $value ]] || return 1
+    printf '%s\n' "$value"
+}
+
 show_xbacklight () {
-    # Try xbacklight first, and then brightnessctl
-    command -v xbacklight && printf -v BACKLIGHT "%0.0f" "$(xbacklight)"
-    command -v brightnessctl && printf -v BACKLIGHT "%0.0f" "$(brightnessctl | grep 'Current brightness' | tr '()%' '\n\n ' | awk 'NR==2 {print $1}')"
-    # Send notification
-    ICON="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
-    # The stack tag makes dunst replace the previous brightness popup instead of stacking
-    notify-send -u low -a "i3 Displays" -h string:x-dunst-stack-tag:brightness \
-        -h "int:value:${BACKLIGHT}" "Brightness" "${BACKLIGHT}%" --icon="${ICON}"
+    local level=
+    case ${1:-auto} in
+        xbacklight) level=$(read_xbacklight) || level= ;;
+        brightnessctl) level=$(read_brightnessctl) || level= ;;
+        auto) level=$(read_xbacklight) || level=$(read_brightnessctl) || level= ;;
+    esac
+    [[ -n $level ]] || { backlight_error 'Could not read a display backlight'; return 1; }
+    # The stack tag replaces the previous popup without adding a progress bar.
+    notify-send -u low -a 'i3 Displays' -h string:x-dunst-stack-tag:brightness \
+        'Brightness' "${level}%" --icon="$ICON" || true
+}
+
+set_backlight () {
+    local level=$1 max raw
+    [[ $level =~ ^[0-9]+([.][0-9]+)?$ ]] &&
+        awk -v value="$level" 'BEGIN { exit !(value <= 100) }' ||
+        { backlight_error 'Enter a brightness level from 0 to 100'; return 1; }
+    if command -v xbacklight >/dev/null 2>&1 && xbacklight -set "$level" >/dev/null 2>&1; then
+        show_xbacklight xbacklight
+        return $?
+    fi
+    if command -v brightnessctl >/dev/null 2>&1; then
+        max=$(brightnessctl -c backlight max 2>/dev/null) || max=
+        if [[ $max =~ ^[0-9]+$ && $max -gt 0 ]]; then
+            raw=$(awk -v value="$level" -v max="$max" 'BEGIN {
+                result = int(value * max / 100 + 0.5)
+                if (value > 0 && result < 1) result = 1
+                print result
+            }')
+            if brightnessctl -q -c backlight set "$raw" >/dev/null 2>&1; then
+                show_xbacklight brightnessctl
+                return $?
+            fi
+        fi
+    fi
+    backlight_error 'Neither xbacklight nor brightnessctl could set the backlight'
+}
+
+change_backlight () {
+    local direction=$1 amount=$2 value
+    [[ $amount =~ ^[0-9]+([.][0-9]+)?$ ]] &&
+        awk -v value="$amount" 'BEGIN { exit !(value > 0 && value <= 100) }' ||
+        { backlight_error 'Enter a brightness step from 1 to 100'; return 1; }
+    if command -v xbacklight >/dev/null 2>&1; then
+        if [[ $direction == inc ]]; then
+            xbacklight -inc "$amount" >/dev/null 2>&1 && { show_xbacklight xbacklight; return $?; }
+        else
+            xbacklight -dec "$amount" >/dev/null 2>&1 && { show_xbacklight xbacklight; return $?; }
+        fi
+    fi
+    if command -v brightnessctl >/dev/null 2>&1; then
+        if [[ $direction == inc ]]; then value="+${amount}%"; else value="${amount}%-"; fi
+        brightnessctl -q -c backlight set "$value" >/dev/null 2>&1 &&
+            { show_xbacklight brightnessctl; return $?; }
+    fi
+    backlight_error 'Neither xbacklight nor brightnessctl could change the backlight'
 }
 
 # Ask for a brightness level with rofi and print it, clamped to [MIN, 100].
@@ -46,9 +119,9 @@ read_level_with_rofi () {
             "'${level}' is not a number between ${min} and 100" --icon="$HOME/.config/i3/share/64x64/lightbulb_icon.png"
         return 1
     fi
-    if (( $(echo "${level} < ${min}" | bc -l) )); then
+    if awk -v value="$level" -v minimum="$min" 'BEGIN { exit !(value < minimum) }'; then
         level=${min}
-    elif (( $(echo "${level} > 100" | bc -l) )); then
+    elif awk -v value="$level" 'BEGIN { exit !(value > 100) }'; then
         level=100
     fi
     echo "${level}"
@@ -60,7 +133,7 @@ backlight_operation () {
             # Get backlight input level from user input via rofi
             INPUT_LEVEL=$(read_level_with_rofi "Set focused display backlight to [10~100]" 10) || return
             # Get focues output display
-            INPUT_LEVEL=$(echo "scale=2; ${INPUT_LEVEL}/100" | bc)
+            INPUT_LEVEL=$(awk -v value="$INPUT_LEVEL" 'BEGIN { printf "%.2f\n", value / 100 }')
             FOCUS_OUTPUT=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).output')
             # Set backlight
             xrandr \
@@ -70,7 +143,7 @@ backlight_operation () {
         "set_all_connected_displays_backlight_with_rofi")
             # Get backlight input level from user input via rofi
             INPUT_LEVEL=$(read_level_with_rofi "Set all connected displays backlight to [10~100]" 10) || return
-            INPUT_LEVEL=$(echo "scale=2; ${INPUT_LEVEL}/100" | bc)
+            INPUT_LEVEL=$(awk -v value="$INPUT_LEVEL" 'BEGIN { printf "%.2f\n", value / 100 }')
             for FOCUS_OUTPUT in $(xrandr | grep ' connected' | awk '{print $1}'); do
                 # Set backlight
                 xrandr \
@@ -80,32 +153,17 @@ backlight_operation () {
             ;;
         "set_xbacklight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(read_level_with_rofi "Set xbacklight to [1~100]" 1) || return
-            # Set backlight
-            command -v xbacklight && xbacklight -set "${INPUT_LEVEL}"
-            command -v brightnessctl && brightnessctl set "${INPUT_LEVEL}%"
-            # Show backlight
-            show_xbacklight
+            INPUT_LEVEL=$(read_level_with_rofi "Set xbacklight to [1~100]" 1) || return 0
+            set_backlight "$INPUT_LEVEL"
             ;;
         "set_xbacklight")
-            INPUT_LEVEL=$2
-            # Set backlight
-            command -v xbacklight && xbacklight -set "${INPUT_LEVEL}"
-            command -v brightnessctl && brightnessctl set "${INPUT_LEVEL}%"
-            # Show backlight
-            show_xbacklight
+            set_backlight "${2:-}"
             ;;
         "inc_xbacklight")
-            INPUT_LEVEL=$2
-            # Set backlight
-            command -v xbacklight && xbacklight -inc "${INPUT_LEVEL}" && show_xbacklight && exit
-            command -v brightnessctl && brightnessctl set "+${INPUT_LEVEL}%" && show_xbacklight && exit
+            change_backlight inc "${2:-}"
             ;;
         "dec_xbacklight")
-            INPUT_LEVEL=$2
-            # Set backlight
-            command -v xbacklight && xbacklight -dec "${INPUT_LEVEL}" && show_xbacklight && exit
-            command -v brightnessctl && brightnessctl set "${INPUT_LEVEL}%-" && show_xbacklight && exit
+            change_backlight dec "${2:-}"
             ;;
         "show_xbacklight")
             show_xbacklight
@@ -118,4 +176,4 @@ backlight_operation () {
     esac
 }
 
-backlight_operation $1 $2
+backlight_operation "$@"

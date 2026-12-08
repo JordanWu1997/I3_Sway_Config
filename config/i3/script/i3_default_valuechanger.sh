@@ -88,7 +88,12 @@ flashfocus_summary () {
 
 # Input new default value
 if [[ $2 == 'input' ]]; then
-    NEW_DEFAULT_VALUE=$(rofi -dmenu -i -p "Set $1 to")
+    case $1 in
+        "flashfocus_default_opacity") PROMPT="Window opacity (0.1~1.0)" ;;
+        "flashfocus_flash_opacity") PROMPT="Flash opacity (0.0~1.0, below window opacity)" ;;
+        *) PROMPT="Set $1 to" ;;
+    esac
+    NEW_DEFAULT_VALUE=$(rofi -dmenu -i -p "$PROMPT")
     # Avoid empty input
     if [ -z ${NEW_DEFAULT_VALUE} ]; then
         exit
@@ -253,6 +258,14 @@ case $CHANGE_ITEM in
         ;;
     "flashfocus_startup")
         echo $NEW_DEFAULT_VALUE
+        # Refuse unless exactly one startup line exists (commented out or not)
+        COUNT=$(grep -cE '^#?exec --no-startup-id .*i3_flashfocus_operator\.sh start' "$I3_STARTUP_CONFIG_FILE")
+        if [[ $COUNT -ne 1 ]]; then
+            notify-send -a 'i3 Settings' -u critical 'Flashfocus startup not changed' \
+                "Expected one flashfocus start line in i3_startup.config, found ${COUNT:-0}" \
+                --icon="$HOME/.config/i3/share/64x64/list.png"
+            exit 1
+        fi
         if [[ $NEW_DEFAULT_VALUE == "enable" ]]; then
             sed -i 's/^#\(exec --no-startup-id .*i3_flashfocus_operator\.sh start\)/\1/' "$I3_STARTUP_CONFIG_FILE"
         elif [[ $NEW_DEFAULT_VALUE == "disable" ]]; then

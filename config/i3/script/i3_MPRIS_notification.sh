@@ -12,7 +12,7 @@ show_help_message () {
     echo "  i3_MPRIS_notification.sh [options]"
     echo ""
     echo "OPTIONS"
-    echo "  [playing]: show playing"
+    echo "  [playing] [PLAYER]: show playing (of PLAYER when given)"
     echo "  [playing_all]: show all playing"
     echo "  [player_all]: show all players"
 }
@@ -21,7 +21,9 @@ MPRIS_notification () {
     ICON="$HOME/.config/i3/share/64x64/video_player.png"
     case $1 in
         "playing")
-            PLAYING=$(playerctl metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
+            local player_args=()
+            [[ -n ${2:-} ]] && player_args=(-p "$2")
+            PLAYING=$(playerctl "${player_args[@]}" metadata --format "Title: {{ title }}\nArtist: {{ artist }}\nAlbum: {{ album }}")
             notify-send -a 'Media' -u low 'Now playing' "${PLAYING:-No media is playing}" --icon="$ICON"
             ;;
         "playing_all")
@@ -48,4 +50,4 @@ MPRIS_notification () {
 }
 
 # Main
-MPRIS_notification $1
+MPRIS_notification "$@"

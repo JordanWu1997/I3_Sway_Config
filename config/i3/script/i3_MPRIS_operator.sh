@@ -43,10 +43,13 @@ MPRIS_operation () {
         'next')
             select_MPRIS_player next
             playerctl next -p ${PLAYER}
+            # Let the player load the new track before reading its metadata
+            sleep 0.3
             ;;
         'prev')
             select_MPRIS_player prev
             playerctl previous -p ${PLAYER}
+            sleep 0.3
             ;;
         'fast-forward')
             select_MPRIS_player fast-forward
@@ -78,8 +81,8 @@ MPRIS_operation () {
             show_help_message
             exit
     esac
-    # Notification
-    $I3_SCRIPT/i3_MPRIS_notification.sh playing
+    # Notification (of the selected player, not whichever playerctl picks first)
+    $I3_SCRIPT/i3_MPRIS_notification.sh playing "${PLAYER}"
 }
 
 # Main

@@ -47,6 +47,8 @@ show_help_message () {
         echo "  [dunst_icon_position]: left, top, right, off"
         echo "  [picom]: blur, transparency"
         echo "  [flashfocus]: transparency, crystal, intermediate, blur, opaque"
+        echo "  [flashfocus_default_opacity]: 0.1~1.0, normal opacity of every window"
+        echo "  [flashfocus_flash_opacity]: 0.0~1.0, opacity of a window while it flashes (below its normal opacity)"
         echo "  [flashfocus_startup]: enable flashfocus at startup or not"
         echo "  [caffeine_startup]: enable caffeine at startup or not"
         echo "  [conky_style]: full, light, minimal"

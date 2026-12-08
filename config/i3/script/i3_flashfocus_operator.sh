@@ -17,10 +17,11 @@ LOG="${XDG_RUNTIME_DIR:-/tmp}/flashfocus.log"
 ICON="$HOME/.config/i3/share/64x64/notification.png"
 
 show_help_message () {
-    echo "Usage: $0 [start|stop|restart]"
+    echo "Usage: $0 [start|stop|restart|show]"
     echo "  start:   start flashfocus unless it is running (waits for picom)"
     echo "  stop:    stop flashfocus"
     echo "  restart: stop, then start"
+    echo "  show:    show the window and flash opacity, and whether it runs"
 }
 
 ensure_config () {
@@ -94,8 +95,29 @@ start_flashfocus () {
     fi
 }
 
+# Notify the current settings, e.g. "Window opacity 0.8 · Flash opacity 0.2"
+show_flashfocus () {
+    local config="$FLASHFOCUS_DIR/flashfocus.yml" values state startup
+    if [[ -f $config ]]; then
+        values=$(awk '/^default-opacity:/ {d=$2} /^flash-opacity:/ {f=$2}
+            END {printf "Window opacity %s · Flash opacity %s", d, f}' "$config")
+    else
+        values="No flashfocus.yml yet (created on the next start)"
+    fi
+    running && state="Running" || state="Not running"
+    if grep -q '^exec --no-startup-id .*i3_flashfocus_operator\.sh start' \
+        "$HOME/.config/i3/config.d/i3_startup.config" 2>/dev/null; then
+        startup="starts at login"
+    else
+        startup="does not start at login"
+    fi
+    notify-send -a "i3 Focus effect" -u low -i "$ICON" "Flashfocus" \
+        "$values"$'\n'"$state, $startup" || true
+}
+
 case $1 in
     "start") start_flashfocus ;;
+    "show") show_flashfocus ;;
     "stop") stop_flashfocus ;;
     "restart") stop_flashfocus; start_flashfocus ;;
     "-h"|"--help") show_help_message ;;

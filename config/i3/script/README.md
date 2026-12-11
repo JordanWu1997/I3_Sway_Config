@@ -21,7 +21,11 @@ and `status` from a terminal. `toggle` starts the focused display with overlays.
 directory.
 
 It needs `ffmpeg`, `flock`, `pactl`, `python3` with Tkinter (`python3-tk` on
-Ubuntu), `i3-msg`, and `jq`.
+Ubuntu), `i3-msg`, and `jq`. Clean captures also need `notify-send` and
+`dbus-send` (`libnotify-bin` and `dbus` on Ubuntu 22.04, `libnotify-bin` and
+`dbus-bin` on Ubuntu 24.04, or `libnotify` and `dbus-tools` on Fedora).
+If the countdown cannot update or close its
+notification, clean capture stops before recording starts.
 Capturing all displays also needs `xdpyinfo`; region selection needs `slop`.
 FFmpeg must have PulseAudio input support (also works with PipeWire's PulseAudio
 service). Audio comes from the default output's monitor and the default input

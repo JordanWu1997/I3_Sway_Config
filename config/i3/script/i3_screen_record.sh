@@ -37,13 +37,13 @@ completed_notice() {
 
 close_countdown_notice() {
     local notification_id=${1:-}
-    [[ $notification_id =~ ^[1-9][0-9]*$ ]] || return 0
-    command -v dbus-send >/dev/null 2>&1 || return 0
+    [[ $notification_id =~ ^[1-9][0-9]*$ ]] || return 1
+    command -v dbus-send >/dev/null 2>&1 || return 1
     dbus-send --session --type=method_call --print-reply=literal --reply-timeout=500 \
         --dest=org.freedesktop.Notifications \
         /org/freedesktop/Notifications \
         org.freedesktop.Notifications.CloseNotification \
-        "uint32:$notification_id" >/dev/null 2>&1 || true
+        "uint32:$notification_id" >/dev/null 2>&1
 }
 
 pending_matches() {
@@ -55,40 +55,48 @@ pending_matches() {
 
 clean_recording_countdown() {
     local mode=$1 notification_id= updated_id= owner_pid owner_tick remaining unit
-    if command -v notify-send >/dev/null 2>&1; then
-        notification_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 -p \
-            --icon="$HOME/.config/i3/share/64x64/video_player.png" \
-            'Recording starts in 3 seconds' \
-            "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || notification_id=
-    fi
+    command -v notify-send >/dev/null 2>&1 &&
+        command -v dbus-send >/dev/null 2>&1 || return 1
+    notification_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 -p \
+        --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+        'Recording starts in 3 seconds' \
+        "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || return 1
+    [[ $notification_id =~ ^[1-9][0-9]*$ ]] || return 1
     owner_pid=$BASHPID
     owner_tick=$(process_tick "$owner_pid") || {
-        close_countdown_notice "$notification_id"
+        close_countdown_notice "$notification_id" || true
         return 1
     }
     printf '%s %s %s\n' "$owner_pid" "$owner_tick" "${notification_id:-0}" > "$state_dir/pending"
     flock -u 9 || {
         rm -f -- "$state_dir/pending"
-        close_countdown_notice "$notification_id"
+        close_countdown_notice "$notification_id" || true
         return 1
     }
     for remaining in 2 1; do
         sleep 1
         flock -x 9 || return 1
         pending_matches "$owner_pid" "$owner_tick" "${notification_id:-0}" || return 130
-        if [[ $notification_id =~ ^[1-9][0-9]*$ ]]; then
-            unit=seconds
-            [[ $remaining == 1 ]] && unit=second
-            updated_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 \
-                -p -r "$notification_id" \
-                --icon="$HOME/.config/i3/share/64x64/video_player.png" \
-                "Recording starts in $remaining $unit" \
-                "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || updated_id=
-            if [[ $updated_id =~ ^[1-9][0-9]*$ && $updated_id != "$notification_id" ]]; then
-                close_countdown_notice "$notification_id"
-                notification_id=$updated_id
-                printf '%s %s %s\n' "$owner_pid" "$owner_tick" "$notification_id" > "$state_dir/pending"
+        unit=seconds
+        [[ $remaining == 1 ]] && unit=second
+        updated_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 \
+            -p -r "$notification_id" \
+            --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+            "Recording starts in $remaining $unit" \
+            "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || updated_id=
+        if [[ ! $updated_id =~ ^[1-9][0-9]*$ ]]; then
+            rm -f -- "$state_dir/pending"
+            close_countdown_notice "$notification_id" || true
+            return 1
+        fi
+        if [[ $updated_id != "$notification_id" ]]; then
+            if ! close_countdown_notice "$notification_id"; then
+                rm -f -- "$state_dir/pending"
+                close_countdown_notice "$updated_id" || true
+                return 1
             fi
+            notification_id=$updated_id
+            printf '%s %s %s\n' "$owner_pid" "$owner_tick" "$notification_id" > "$state_dir/pending"
         fi
         flock -u 9 || return 1
     done
@@ -97,7 +105,10 @@ clean_recording_countdown() {
     pending_matches "$owner_pid" "$owner_tick" "${notification_id:-0}" || return 130
     # Picom fades notification windows after Dunst closes them. Its configured
     # fade takes about 0.33 s; leave a full second before the first video frame.
-    close_countdown_notice "$notification_id"
+    if ! close_countdown_notice "$notification_id"; then
+        rm -f -- "$state_dir/pending"
+        return 1
+    fi
     flock -u 9 || return 1
     sleep 1
     flock -x 9 || return 1

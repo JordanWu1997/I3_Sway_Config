@@ -27,13 +27,14 @@ extend_new_outputs() {
 case ${1:-} in
     match) exit 0 ;;
     apply)
+        # Give the laptop panel a moment to reappear after a RandR event. If it
+        # stays disconnected, use the connected external outputs below.
         if [[ -n $internal ]] && ! profile_connected "$internal"; then
             for ((attempt=0; attempt<5; attempt++)); do
                 sleep 0.2
                 profile_refresh || exit 1
                 profile_connected "$internal" && break
             done
-            profile_connected "$internal" || { printf '%s is disconnected; keeping layout\n' "$internal" >&2; exit 1; }
         fi
         # Drop unplugged outputs first, so new ones are not placed next to them
         profile_stale_outputs_off

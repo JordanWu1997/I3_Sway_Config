@@ -46,8 +46,10 @@ reload_after_replacement () {
 # Main
 if [ -z $1 ]; then
     THEME=$(command ls -D ${THEME_TEMPLATE_DIR}/ | rofi -dmenu -i -p "Theme Templates")
+    # Cancelled: exit 130 (not 0) so callers such as
+    # `i3_wal_operator.sh disable_wal_and_apply_template` stop instead of going on
     if [[ -z ${THEME} ]]; then
-        exit
+        exit 130
     fi
     if replace_all_wal_color_files "$THEME" && reload_after_replacement; then
         notify-send -a 'i3 Theme' -u low 'Theme applied' "$THEME" --icon="$ICON"

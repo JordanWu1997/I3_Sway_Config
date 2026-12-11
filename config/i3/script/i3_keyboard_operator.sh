@@ -34,6 +34,19 @@ show_help_message () {
     echo
 }
 
+# Set the Caps Lock/Ctrl option, or clear it when called with no argument.
+# `setxkbmap -option X` only adds to the current options, so drop the earlier ctrl:*
+# option first and keep the other options (e.g. a layout-switch key) as they are.
+set_ctrl_option () {
+    local options opt args=(-option '')
+    options=$(setxkbmap -query | awk '/^options:/ {print $2}')
+    for opt in ${options//,/ }; do
+        [[ $opt == ctrl:* ]] || args+=(-option "$opt")
+    done
+    [[ -n ${1:-} ]] && args+=(-option "$1")
+    setxkbmap "${args[@]}"
+}
+
 # Operation
 keyboard_operation () {
     ICON="$HOME/.config/i3/share/64x64/keyboard.png"
@@ -58,15 +71,15 @@ keyboard_operation () {
             ;;
         # For non-HHKB
         'map_capslock_to_ctrl')
-            setxkbmap -option "ctrl:nocaps"
+            set_ctrl_option "ctrl:nocaps"
             notify-send -a 'i3 Keyboard' -u low 'Key mapping' 'Caps Lock now acts as Ctrl' --icon="$ICON"
             ;;
         'swap_capslock_with_ctrl')
-            setxkbmap -option "ctrl:swapcaps"
+            set_ctrl_option "ctrl:swapcaps"
             notify-send -a 'i3 Keyboard' -u low 'Key mapping' 'Caps Lock and Ctrl swapped' --icon="$ICON"
             ;;
         'restore_capslock')
-            setxkbmap -option "ctrl:aa_ctrl"
+            set_ctrl_option
             notify-send -a 'i3 Keyboard' -u low 'Key mapping' 'Caps Lock restored' --icon="$ICON"
             ;;
         'swap_backslash_with_backspace')

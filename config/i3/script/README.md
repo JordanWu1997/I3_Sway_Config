@@ -8,10 +8,12 @@ Recording, press `p` for Peek, `s` for screenkey, `1` for the focused display,
 `2` to select a region, `3` for all displays, or `0` to stop. The number keys
 include a floating timer and a thin red outline of the captured area. Prepend
 Shift (`Shift+1`, `Shift+2`, or `Shift+3`) for the same captures without either
-overlay. A no-overlay recording sends a start notification with the output path
-and stop key; `Super+F12` stops a recording directly from normal i3 mode. Both
-modes mix sound playing through the default output with the
-default microphone input.
+overlay. A no-overlay recording displays `3`, `2`, and `1` in one notification,
+updating it each second. It then closes the notification and waits one more
+second for Picom's fade before capture. `Super+F12` stops a recording or
+cancels the countdown.
+Both modes mix sound playing through the default output with the default
+microphone input.
 
 The script accepts `start display|region|all [--no-overlay]`, `stop`, `toggle`,
 and `status` from a terminal. `toggle` starts the focused display with overlays.
@@ -35,10 +37,10 @@ pixel coordinates before starting i3. A 3-pixel red outline marks the captured
 rectangle and lets mouse clicks through. Both overlays are visible in the MP4
 whenever they lie inside the captured area; no screen space is cropped for them.
 Other desktop notifications are left alone. The default overlay path does not
-send a start notification; no-overlay capture does. Recording errors, including
-an unexpected FFmpeg exit, show a notification.
-A desktop notification with the file
-path and duration appears after FFmpeg exits.
+send a start notification; no-overlay capture shows its notice only before
+recording. Recording errors, including an unexpected FFmpeg exit, show a
+notification. A desktop notification with the file path and duration appears
+after FFmpeg exits.
 Use `stop` to let FFmpeg finalize the MP4.
 
 ## Display auto layout
@@ -54,8 +56,9 @@ To add a layout, copy an existing profile into `display_profiles/NAME.sh`,
 implement `match` and `apply`, make it executable, and add `NAME` to `auto.list`
 before `generic`. Run it manually with `i3_display_operator.sh profile NAME`,
 or use Display → Preset → `s` to choose any listed profile in Rofi. The success
-notification names the applied profile. Preset `1` applies work and `2`
-applies home. Selecting a profile leaves auto mode on: the chosen layout stays
+notification names the applied profile. Preset `1` and `2` apply the two
+HDMI1/eDP1 joint layouts, and `3` mirrors them. Selecting a profile leaves auto
+mode on: the chosen layout stays
 until a monitor is plugged or unplugged, then the hotplug watcher selects from
 `auto.list` again. The old `misc/ubuntu/i3/scripts/setup_monitors.sh` delegates
 to the operator for compatibility.
@@ -68,14 +71,14 @@ ACER 27-inch rule). Change that value if `xrandr --query` reports a different
 size at home. Other arrangements use the generic fallback. The old
 `legacy_single.sh` remains available by name from the command line, but is
 not part of automatic selection. You can still select either
-location profile manually with preset `1` or `2`.
+location profile manually through the `s` profile picker.
 
 Auto layout is enabled and applied at i3 login. `Super+Shift+X` opens Display mode: `s`
 shows whether auto layout is on, `e` enables it and applies the current auto
 profile, and `d` disables it. Display preset `0` also enables auto layout.
 A manual display adjustment (mode, position, orientation, etc.) disables auto
-layout; choosing a named profile keeps it enabled. Opening arandr also disables
-it. When auto layout is on, a monitor **connection
+layout; choosing a named profile keeps it enabled. Opening arandr from Display
+mode also disables it. When auto layout is on, a monitor **connection
 or disconnection** triggers the hotplug watcher after a two-second quiet period.
 Manual Off commands check the current XRandR state and refuse to turn off the
 last active display.

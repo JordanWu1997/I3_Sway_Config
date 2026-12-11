@@ -466,7 +466,7 @@ display_operation () {
             show_wrong_usage_message
             echo
             show_help_message
-            exit
+            exit 2
     esac
 }
 
@@ -511,10 +511,13 @@ main () {
     fi
 
     # Reload conky
-    [[ $conky == enable ]] && reload_conky
+    [[ $conky == enable && $DISPLAY_CHANGED == 1 ]] && reload_conky
 
-    # Miscellaneous
-    sleep 1; reload_misc
+    # Miscellaneous: only after the layout changed (a cancelled prompt or an
+    # input mapping leaves the wallpaper and compositor alone)
+    if [[ $DISPLAY_CHANGED == 1 && $1 != select_input_to_output ]]; then
+        sleep 1; reload_misc
+    fi
 }
 
 # Main

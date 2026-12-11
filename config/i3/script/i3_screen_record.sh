@@ -35,13 +35,75 @@ completed_notice() {
         'Recording saved' "$output"$'\n'"Duration: $elapsed" || true
 }
 
-started_notice() {
-    local output=$1 mode=$2
-    command -v notify-send >/dev/null 2>&1 || return 0
-    notify-send -a 'i3 Screen recording' -u normal -t 8000 \
-        --icon="$HOME/.config/i3/share/64x64/video_player.png" \
-        'Recording started (no overlay)' \
-        "$mode · desktop + microphone audio · $output"$'\n'"Stop: Super+F12" || true
+close_countdown_notice() {
+    local notification_id=${1:-}
+    [[ $notification_id =~ ^[1-9][0-9]*$ ]] || return 0
+    command -v dbus-send >/dev/null 2>&1 || return 0
+    dbus-send --session --type=method_call --print-reply=literal --reply-timeout=500 \
+        --dest=org.freedesktop.Notifications \
+        /org/freedesktop/Notifications \
+        org.freedesktop.Notifications.CloseNotification \
+        "uint32:$notification_id" >/dev/null 2>&1 || true
+}
+
+pending_matches() {
+    local current_pid current_tick current_id
+    [[ -r $state_dir/pending ]] || return 1
+    read -r current_pid current_tick current_id < "$state_dir/pending"
+    [[ $current_pid == "$1" && $current_tick == "$2" && $current_id == "$3" ]]
+}
+
+clean_recording_countdown() {
+    local mode=$1 notification_id= updated_id= owner_pid owner_tick remaining unit
+    if command -v notify-send >/dev/null 2>&1; then
+        notification_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 -p \
+            --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+            'Recording starts in 3 seconds' \
+            "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || notification_id=
+    fi
+    owner_pid=$BASHPID
+    owner_tick=$(process_tick "$owner_pid") || {
+        close_countdown_notice "$notification_id"
+        return 1
+    }
+    printf '%s %s %s\n' "$owner_pid" "$owner_tick" "${notification_id:-0}" > "$state_dir/pending"
+    flock -u 9 || {
+        rm -f -- "$state_dir/pending"
+        close_countdown_notice "$notification_id"
+        return 1
+    }
+    for remaining in 2 1; do
+        sleep 1
+        flock -x 9 || return 1
+        pending_matches "$owner_pid" "$owner_tick" "${notification_id:-0}" || return 130
+        if [[ $notification_id =~ ^[1-9][0-9]*$ ]]; then
+            unit=seconds
+            [[ $remaining == 1 ]] && unit=second
+            updated_id=$(notify-send -a 'i3 Screen recording' -u normal -t 4000 \
+                -p -r "$notification_id" \
+                --icon="$HOME/.config/i3/share/64x64/video_player.png" \
+                "Recording starts in $remaining $unit" \
+                "$mode · no timer or outline · stop with Super+F12" 2>/dev/null) || updated_id=
+            if [[ $updated_id =~ ^[1-9][0-9]*$ && $updated_id != "$notification_id" ]]; then
+                close_countdown_notice "$notification_id"
+                notification_id=$updated_id
+                printf '%s %s %s\n' "$owner_pid" "$owner_tick" "$notification_id" > "$state_dir/pending"
+            fi
+        fi
+        flock -u 9 || return 1
+    done
+    sleep 1
+    flock -x 9 || return 1
+    pending_matches "$owner_pid" "$owner_tick" "${notification_id:-0}" || return 130
+    # Picom fades notification windows after Dunst closes them. Its configured
+    # fade takes about 0.33 s; leave a full second before the first video frame.
+    close_countdown_notice "$notification_id"
+    flock -u 9 || return 1
+    sleep 1
+    flock -x 9 || return 1
+    pending_matches "$owner_pid" "$owner_tick" "${notification_id:-0}" || return 130
+    rm -f -- "$state_dir/pending"
+    # Only the countdown notice was closed; other notifications are untouched.
 }
 
 elapsed_time() {
@@ -71,6 +133,19 @@ process_tick() {
     read -r -a fields <<< "${stat##*) }"
     [[ ${fields[0]:-} != Z && ${fields[19]:-} =~ ^[0-9]+$ ]] || return 1
     printf '%s\n' "${fields[19]}"
+}
+
+pending_active() {
+    local pid tick notification_id current_tick
+    [[ -r $state_dir/pending ]] || return 1
+    read -r pid tick notification_id < "$state_dir/pending" || return 1
+    if [[ $pid =~ ^[0-9]+$ && $tick =~ ^[0-9]+$ ]] &&
+        current_tick=$(process_tick "$pid") && [[ $current_tick == "$tick" ]]; then
+        return 0
+    fi
+    close_countdown_notice "$notification_id"
+    rm -f -- "$state_dir/pending"
+    return 1
 }
 
 recording_active() {
@@ -224,6 +299,10 @@ start_recording() {
         notice 'Already recording' "$output"
         return 0
     fi
+    if pending_active; then
+        notice 'Already preparing a recording' 'Press Super+F12 to cancel the countdown.'
+        return 0
+    fi
     if [[ -r $state_dir/process && -r $state_dir/output ]]; then
         report_unexpected_stop
     else
@@ -291,6 +370,12 @@ start_recording() {
     log="$state_dir/ffmpeg.log"
     if [[ $overlay == yes ]]; then
         start_indicator || { clear_state; return 1; }
+    else
+        clean_recording_countdown "$mode" || {
+            [[ $? == 130 ]] && { notice 'Recording cancelled' 'The countdown was stopped.'; return 0; }
+            notice 'Recording failed' 'Could not complete the countdown.'
+            return 1
+        }
     fi
     ffmpeg -nostdin -hide_banner -loglevel error -stats \
         -f x11grab -draw_mouse 1 -framerate 30 \
@@ -319,11 +404,17 @@ start_recording() {
     fi
     "$0" watch "$recorder_pid" "$tick" </dev/null >/dev/null 2>&1 9>&- &
     notice 'Recording started' "$mode · desktop + microphone audio · ${width}x${height} · $output"
-    [[ $overlay == no ]] && started_notice "$output" "$mode"
 }
 
 stop_recording() {
-    local output attempt elapsed
+    local output attempt elapsed pending_pid pending_tick notification_id
+    if pending_active; then
+        read -r pending_pid pending_tick notification_id < "$state_dir/pending"
+        rm -f -- "$state_dir/pending"
+        close_countdown_notice "$notification_id"
+        notice 'Recording cancelled' 'The countdown was stopped.'
+        return 0
+    fi
     if ! recording_active; then
         if [[ -r $state_dir/process && -r $state_dir/output ]]; then
             report_unexpected_stop
@@ -381,11 +472,13 @@ case ${1:-} in
     stop) [[ $# == 1 ]] || usage; stop_recording ;;
     toggle)
         [[ $# == 1 ]] || usage
-        if recording_active; then stop_recording; else start_recording display; fi
+        if recording_active || pending_active; then stop_recording; else start_recording display; fi
         ;;
     status)
         [[ $# == 1 ]] || usage
-        if recording_active; then
+        if pending_active; then
+            printf 'Recording starts soon (press Super+F12 to cancel)\n'
+        elif recording_active; then
             read -r output < "$state_dir/output"
             printf 'Recording %s: %s (PID %s)\n' "$(elapsed_time)" "$output" "$recorder_pid"
         else

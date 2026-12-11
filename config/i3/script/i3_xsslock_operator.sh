@@ -20,23 +20,18 @@ show_help_message () {
 
 xsslock_operation () {
     case $1 in
-        "current_default_wallpaper")
-            i3-msg -- exec --no-startup-id "xss-lock -v --notifier i3_idle_dim.sh --transfer-sleep-lock -- i3_i3lock_operator.sh current_default_wallpaper"
-            ;;
-        "current_wallpaper")
-            i3-msg -- exec --no-startup-id "xss-lock -v --notifier i3_idle_dim.sh --transfer-sleep-lock -- i3_i3lock_operator.sh current_wallpaper"
-            ;;
-        "current_desktop")
-            i3-msg -- exec --no-startup-id "xss-lock -v --notifier i3_idle_dim.sh --transfer-sleep-lock -- i3_i3lock_operator.sh current_desktop"
+        "default"|"current_default_wallpaper"|"current_wallpaper"|"current_desktop")
+            # Replace the running xss-lock only once the lock mode is known to be valid
+            killall xss-lock
+            i3-msg -- exec --no-startup-id "xss-lock -v --notifier i3_idle_dim.sh --transfer-sleep-lock -- i3_i3lock_operator.sh $1"
             ;;
         *)
             show_wrong_usage_message
             echo
             show_help_message
-            exit
+            exit 2
     esac
 }
 
 # Main
-killall xss-lock
 xsslock_operation "$@"

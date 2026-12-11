@@ -21,6 +21,18 @@ restart_session_automark_daemon () {
     i3-msg -- exec --no-startup-id "$I3_SCRIPT/i3_automark_daemon.py" >/dev/null
 }
 
+# Automark daemon of this i3 session: is it running, start it detached (never blocks
+# the caller), stop every copy
+automark_daemon_running () {
+    [[ -n $(i3_session_python_pids i3_automark_daemon.py) ]]
+}
+start_automark_daemon () {
+    setsid -f python3 "$I3_SCRIPT/i3_automark_daemon.py" > /dev/null 2>&1
+}
+stop_automark_daemon () {
+    i3_session_kill i3_session_python_pids i3_automark_daemon.py
+}
+
 # Wrong message
 show_wrong_usage_message () {
     echo "Wrong Usage:"
@@ -122,19 +134,21 @@ automark_operation () {
     ICON="$HOME/.config/i3/share/64x64/abc.png"
     case $1 in
         "enable")
+            if automark_daemon_running; then
+                notify-send -a 'i3 Automark' -u low 'Window marks' 'Automatic marks are already running' --icon="$ICON"
+                return 0
+            fi
             notify-send -a 'i3 Automark' -u low 'Window marks' 'Starting automatic marks' --icon="$ICON"
-            python3 $I3_SCRIPT/i3_automark_daemon.py
+            start_automark_daemon
             ;;
         "disable")
             notify-send -a 'i3 Automark' -u low 'Window marks' 'Stopping automatic marks' --icon="$ICON"
-            ps -aux | grep "python3 ${I3_SCRIPT}/i3_automark_daemon.py" | grep -v 'grep' | \
-                awk 'NR==1 {print $2}' | xargs -I {} kill {}
+            stop_automark_daemon
             ;;
         "reload")
             notify-send -a 'i3 Automark' -u low 'Window marks' 'Restarting automatic marks' --icon="$ICON"
-            ps -aux | grep "python3 $I3_SCRIPT/i3_automark_daemon.py" | grep -v 'grep' | \
-                awk 'NR==1 {print $2}' | xargs -I {} kill {}
-            python3 $I3_SCRIPT/i3_automark_daemon.py
+            stop_automark_daemon
+            start_automark_daemon
             ;;
         "cycle_focus_inc")
             cycle_mark_focus inc
@@ -178,12 +192,12 @@ automark_operation () {
     esac
 }
 
-# Auto reload daemon if it is not running
-# (not for refresh_with_crontab: it restarts the daemons itself, and a daemon started
-# here would run in the foreground and block the cron job)
-if [[ ! $1 == 'disable' ]] && [[ ! $1 == 'reload' ]] && [[ ! $1 == 'refresh_with_crontab' ]]; then
-    ps -aux | grep "python3 $I3_SCRIPT/i3_automark_daemon.py" | grep -q -v 'grep' || python3 $I3_SCRIPT/i3_automark_daemon.py
-fi
+# Start the daemon if it is not running (the cycle_* operations need its marks;
+# enable/disable/reload manage it themselves, refresh_with_crontab restarts it per session)
+case $1 in
+    enable|disable|reload|refresh_with_crontab) ;;
+    *) automark_daemon_running || start_automark_daemon ;;
+esac
 
 # Main
 automark_operation "$@"

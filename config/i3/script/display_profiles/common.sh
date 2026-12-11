@@ -92,6 +92,20 @@ profile_require_modes() {
     done
 }
 
+# Outputs that were unplugged but still hold a place in the layout
+# (`HDMI-1 disconnected 1920x1080+1920+0`); i3 keeps workspaces on them.
+profile_stale_outputs() {
+    awk '$2 == "disconnected" && $0 ~ /[0-9]+x[0-9]+[+-][0-9]+[+-][0-9]+/ { print $1 }' <<< "$XRANDR_QUERY"
+}
+
+profile_stale_outputs_off() {
+    local output
+    PROFILE_STALE_ARGS=()
+    while read -r output; do
+        [[ -n $output ]] && PROFILE_STALE_ARGS+=(--output "$output" --off)
+    done < <(profile_stale_outputs)
+}
+
 profile_other_outputs_off() {
     local output keep
     PROFILE_OFF_ARGS=()
@@ -101,5 +115,5 @@ profile_other_outputs_off() {
             [[ $output == "$keep" ]] && continue 2
         done
         PROFILE_OFF_ARGS+=(--output "$output" --off)
-    done < <(awk '$2 == "connected" { print $1 }' <<< "$XRANDR_QUERY")
+    done < <(awk '$2 == "connected" { print $1 }' <<< "$XRANDR_QUERY"; profile_stale_outputs)
 }

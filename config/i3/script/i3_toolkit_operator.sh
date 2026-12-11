@@ -33,6 +33,19 @@ copy_clipboard() {
     fi
 }
 
+# Let the user select a screen region with flameshot and save it to a new temporary
+# directory. Prints the image path; returns 1 when the selection was cancelled (the
+# caller removes the image's directory when done).
+capture_screen_region() {
+    local workdir
+    workdir=$(toolkit_workdir) || return 1
+    if ! flameshot gui --raw > "$workdir/region.png" || [[ ! -s $workdir/region.png ]]; then
+        rm -rf -- "$workdir"
+        return 1
+    fi
+    printf '%s\n' "$workdir/region.png"
+}
+
 read_screenshot() {
     local workdir image captured reader voice
     require_tool flameshot && require_tool tesseract || return 1
@@ -352,7 +365,9 @@ toolkit_operation () {
             ;;
         'get_screenshot_text')
             # Source: https://new.reddit.com/r/archlinux/comments/1bwq3au/what_is_your_linux_customization_that_makes_you/
-            CONTEXT=$(flameshot gui --raw | tesseract -l eng+chi_tra stdin stdout)
+            IMAGE=$(capture_screen_region) || return 0  # Selection was cancelled.
+            CONTEXT=$(tesseract -l eng+chi_tra "$IMAGE" stdout 2>/dev/null)
+            rm -rf -- "${IMAGE%/*}"
             if [[ -z ${CONTEXT//[[:space:]]/} ]]; then
                 notify-send -a 'i3 Toolkit' -u low 'Screen text' 'No readable text found; the clipboard was left unchanged.' --icon="$CAPTURE_ICON"
                 return 0
@@ -376,7 +391,9 @@ toolkit_operation () {
             dictation_finish cancel
             ;;
         'get_screenshot_qr')
-            CONTEXT=$(flameshot gui --raw | convert - -bordercolor white -border 20x20 PNG:- | zbarimg --quiet --raw - 2>/dev/null)
+            IMAGE=$(capture_screen_region) || return 0  # Selection was cancelled.
+            CONTEXT=$(convert "$IMAGE" -bordercolor white -border 20x20 PNG:- | zbarimg --quiet --raw - 2>/dev/null)
+            rm -rf -- "${IMAGE%/*}"
 
             if [ -n "${CONTEXT}" ]; then
                 printf '%s' "$CONTEXT" | copy_clipboard || return 1

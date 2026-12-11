@@ -25,20 +25,27 @@ for i in "${!ENGINES[@]}"; do
     fi
 done
 
-# Find the next available engine
+# Find the next available engine (one pass over the list, so it cannot loop forever
+# when no engine is installed or ibus is not running)
 NEXT_ENGINE_INDEX=$((CURRENT_ENGINE_INDEX + 1))
-while true; do
+NEXT_ENGINE=""
+for (( tries = 0; tries < ${#ENGINES[@]}; tries++ )); do
     # When cycle to the last element
     if [ "${NEXT_ENGINE_INDEX}" -ge "${#ENGINES[@]}" ]; then
         NEXT_ENGINE_INDEX=0
     fi
     # Check if the engine is installed
-    NEXT_ENGINE="${ENGINES[${NEXT_ENGINE_INDEX}]}"
-    if is_engine_installed "${NEXT_ENGINE}"; then
+    if is_engine_installed "${ENGINES[${NEXT_ENGINE_INDEX}]}"; then
+        NEXT_ENGINE="${ENGINES[${NEXT_ENGINE_INDEX}]}"
         break
     fi
     NEXT_ENGINE_INDEX=$((NEXT_ENGINE_INDEX + 1))
 done
+if [[ -z ${NEXT_ENGINE} ]]; then
+    notify-send -a 'Input method' -u normal 'Could not switch input method' \
+        "None of ${ENGINES[*]} is available (is ibus running?)" --icon="$ICON"
+    exit 1
+fi
 
 # Cycle to next engine
 if ibus engine "${NEXT_ENGINE}"; then

@@ -124,6 +124,16 @@ show_help_message () {
     echo "  [title_off]: do not show winow title bar when selecting"
 }
 
+# i3 criteria matching exactly one mark. con_mark is a regex, so [con_mark="a"] would
+# also match a mark "ab"; anchor it and escape regex characters. Accepts the mark with
+# or without the surrounding quotes the show_then_* lists keep.
+mark_criteria () {
+    local mark=$1
+    mark=${mark#\"}; mark=${mark%\"}
+    mark=$(sed 's/[][\.|$(){}?+*^]/\\&/g' <<< "$mark")
+    printf '[con_mark="^%s$"]' "$mark"
+}
+
 # Operation for i3 vim-style mark
 mark_operation () {
     case $1 in
@@ -181,7 +191,7 @@ mark_operation () {
         # Goto mark window
         "goto")
             if [ $2 == "i3" ]; then
-                i3-input -F "[con_mark=%s] focus" -l 1 -P "Goto Window [Mark]: "
+                i3-input -F "[con_mark=\"^%s$\"] focus" -l 1 -P "Goto Window [Mark]: "
             elif [ $2 == "rofi" ]; then
                 mark_mark=$(mark_rofi -dmenu -config "${ROFI_SELECTOR_CONFIG}" \
                     -select -input "${ROFI_AUTOMARK_INPUT_TEXT}" \
@@ -189,7 +199,7 @@ mark_operation () {
                 if [[ -z ${mark_mark} ]]; then
                     return
                 fi
-                i3-msg [con_mark="${mark_mark}"] focus
+                i3-msg "$(mark_criteria "$mark_mark") focus"
 
             fi
             ;;
@@ -202,14 +212,14 @@ mark_operation () {
             if [[ -z ${mark_mark} ]]; then
                 return
             fi
-            i3-msg [con_mark="$mark_mark"] focus
+            i3-msg "$(mark_criteria "$mark_mark") focus"
             ;;
         # Swap current window to mark window but remain focus
         "swap")
             if [ $2 == "i3" ]; then
                 # Keep focus stay in current container
                 if [ $3 == "stay" ]; then
-                    i3-input -F "swap container with mark %s, [con_mark=%s] focus" -l 1 -P "Swap with Window [Mark]: "
+                    i3-input -F "swap container with mark %s, [con_mark=\"^%s$\"] focus" -l 1 -P "Swap with Window [Mark]: "
                 else
                     i3-input -F "swap container with mark %s" -l 1 -P "Swap with Window [Mark]: "
                 fi
@@ -222,7 +232,7 @@ mark_operation () {
                 fi
                 # Keep focus stay in current container
                 if [ $3 == "stay" ]; then
-                    i3-msg "swap container with mark $mark_mark, [con_mark=$mark_mark] focus"
+                    i3-msg "swap container with mark $mark_mark, $(mark_criteria "$mark_mark") focus"
                 else
                     i3-msg "swap container with mark $mark_mark"
                 fi
@@ -239,7 +249,7 @@ mark_operation () {
             fi
             # Keep focus stay in current container
             if [ $3 == "stay" ]; then
-                i3-msg "swap container with mark $mark_mark, [con_mark=$mark_mark] focus"
+                i3-msg "swap container with mark $mark_mark, $(mark_criteria "$mark_mark") focus"
             else
                 i3-msg "swap container with mark $mark_mark"
             fi

@@ -1,166 +1,48 @@
 #!/usr/bin/env bash
-# ============================================================================
-# This shell script is to install my i3 configuration and work environment
-# ============================================================================
+set -o pipefail
+# Install the i3 configuration and selected application groups.
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NEW_CONFIG_DIR="$REPO_DIR/config"
+INSTALL_PM=dnf
+source "$REPO_DIR/installation/lib/common.sh"
 
-# ----------------------------------------------------------------------------
-# Section 1 - Environment variables
-# ----------------------------------------------------------------------------
+PROFILE="$HOME/.profile"
+case ${SHELL:-/bin/bash} in
+    */zsh) SHELL_CONFIG="$HOME/.zshrc" ;;
+    */fish) SHELL_CONFIG="$HOME/.config/fish/config.fish" ;;
+    *) SHELL_CONFIG="$HOME/.bashrc" ;;
+esac
 
-load_shell_configuration () {
-    case $SHELL in
-        '/bin/bash' | '/usr/bin/bash')
-            SHELL_CONFIG="$HOME/.bashrc"
-            PROFILE="$HOME/.profile"
-            ;;
-        '/bin/zsh' | '/usr/bin/zsh')
-            SHELL_CONFIG="$HOME/.zshrc"
-            PROFILE="$HOME/.profile"
-            ;;
-        '/bin/fish' | '/usr/bin/fish')
-            SHELL_CONFIG="$HOME/.config/fish/config.fish"
-            PROFILE="$HOME/.profile"
-            ;;
-        *)
-            SHELL_CONFIG="$HOME/.bashrc"
-            PROFILE="$HOME/.profile"
-    esac
-}
-load_shell_configuration
+install_preflight || exit 1
 
-desc_profile_and_enviroment_variables () {
-    echo "Following lines will be added to ${PROFILE} and"
-    echo "the funtion that loads ${PROFILE} will be added"
-    echo "to ${SHELL_CONFIG} for ${SHELL}"
-    echo ''
-    echo '# ============================================'
-    cat "./config/i3/share/default_profile"
-    echo '# ============================================'
-    echo ''
-}
-
-# Add .profile to shell configuration based on $SHELL
-add_profile_to_shell_configuration () {
-    case $1 in
-        "$HOME/.zshrc")
-            echo ''                                               >> "$1"
-            echo '# ============================================' >> "$1"
-            echo '# Followings are added by i3 script install.sh' >> "$1"
-            echo "# At $(date)"                                   >> "$1"
-            echo '# ============================================' >> "$1"
-            echo '# Run ~/.profile'                               >> "$1"
-            echo 'emulate sh -c ". ~/.profile"'                   >> "$1"
-            ;;
-        *)
-            echo ''                                               >> "$1"
-            echo '# ============================================' >> "$1"
-            echo '# Followings are added by i3 script install.sh' >> "$1"
-            echo "# At $(date)"                                   >> "$1"
-            echo '# ============================================' >> "$1"
-            echo '# Run ~/.profile'                               >> "$1"
-            echo 'source ~/.profile'                              >> "$1"
-    esac
-}
-
-# Add following lines to configuration file
-add_enviroment_variables_to_profile () {
-    echo ''                                               >> "$1"
-    echo '# ============================================' >> "$1"
-    echo '# Followings are added by i3 script install.sh' >> "$1"
-    echo "# At $(date)"                                   >> "$1"
-    echo '# ============================================' >> "$1"
-    cat "./config/i3/share/default_profile"               >> "$1"
-    echo '# ============================================' >> "$1"
-}
-
-
-section1_greetings () {
-    echo
-    echo '# ============= Section 1 - Environment Variable =============== #'
-    echo '# This section is to add environment variables to $HOME/.profile #'
-    echo '# ============================================================== #'
-    echo
-}
-
-section1_greetings
-desc_profile_and_enviroment_variables
-echo "Do you want to add environment variables and profile-loading function?"
-select option_section1 in \
-    'no' \
-    'yes'
-do
-    case ${option_section1} in
-        'yes')
-            add_profile_to_shell_configuration "$SHELL_CONFIG"
-            add_enviroment_variables_to_profile "$PROFILE"
-            echo "Environment variables are added to $PROFILE ..."
-            echo "Profile-loading function is added to $ $SHELL_CONFIG"
-            break
-            ;;
-        'no')
-            echo "Adding environment variables is ignored ..."
-            echo "Adding profile-loading function is ignored ..."
-            break
-            ;;
+echo
+printf '%s\n' '# ============= Section 1 - Environment ============= #'
+echo "Profile variables will point to $REPO_DIR"
+echo 'Add or update the managed profile and shell-loader blocks?'
+select option_section1 in no yes; do
+    case $option_section1 in
+        yes)
+            install_profile_block "$PROFILE"
+            install_shell_profile_loader "$SHELL_CONFIG"
+            echo "Profile setup updated: $PROFILE"
+            break ;;
+        no) break ;;
     esac
 done
 
-# ----------------------------------------------------------------------------
-# Section 2 - Link/Copy configuration files/directories to $HOME/.config/*
-# ----------------------------------------------------------------------------
-# Link/copy config directories/files under ~/.config
-NEW_CONFIG_DIR="$HOME/Desktop/I3_Sway_Config/config"
-USER_CONFIG_DIR="$HOME/.config"
-USER_CONFIG_BACKUP="$HOME/.config_backup_$(date +%Y%m%d_%H%M%S)"
-USER_CONFIG_LIST=( \
-    bumblebee-status cava conky dunst feh flashfocus glow htop \
-    i3 kitty Kvantum ncspot neofetch parcellite picom ranger rofi \
-    spotify-tui vis zathura mpv sioyek udiskie \
-    libinput-gestures.conf starship.toml \
+echo
+printf '%s\n' '# ============= Section 2 - Configuration =========== #'
+USER_CONFIG_LIST=(
+    bumblebee-status cava conky dunst feh flashfocus glow htop
+    i3 kitty Kvantum ncspot neofetch parcellite picom ranger rofi
+    spotify-tui vis zathura mpv sioyek udiskie
+    libinput-gestures.conf starship.toml
 )
-
-section2_greetings () {
-    echo
-    echo '# ========== Section 2 - Configuration ========== #'
-    echo '# This section is to copy/link configuration file #'
-    echo '# =============================================== #'
-    echo
-}
-
-section2_greetings
-echo "What do you want to do with new configuration files (${USER_CONFIG_DIR})?"
-select option in \
-    'ignore' \
-    'link' \
-    'copy'
-do
-    case ${option} in
-        'link')
-            mkdir "${USER_CONFIG_BACKUP}"
-            for config in "${USER_CONFIG_LIST[@]}"; do
-                mv "${USER_CONFIG_DIR}/${config}" "${USER_CONFIG_BACKUP}/"
-                command ln -s "${NEW_CONFIG_DIR}/${config}" "${USER_CONFIG_DIR}"
-                echo "${USER_CONFIG_DIR}/${config} linked ..."
-            done
-            echo "Linking configuration done ..."
-            echo "Old local configuration files have been moved to ${USER_CONFIG_BACKUP}"
-            break
-            ;;
-        'copy')
-            mkdir "${USER_CONFIG_BACKUP}"
-            for config in "${USER_CONFIG_LIST[@]}"; do
-                mv "${USER_CONFIG_DIR}/${config}" "${USER_CONFIG_BACKUP}/"
-                cp -fr "${NEW_CONFIG_DIR}/${config}" "${USER_CONFIG_DIR}/${config}"
-                echo "${USER_CONFIG_DIR}/${config} copied ..."
-            done
-            echo "Copying configuration done ..."
-            echo "Old local configuration files have been moved to ${USER_CONFIG_BACKUP}"
-            break
-            ;;
-        'ignore')
-            echo "Copying/Linking configuration is ignored (passed) ..."
-            break
-            ;;
+echo "How should configs be installed in $HOME/.config?"
+select option in ignore link copy; do
+    case $option in
+        link|copy) install_config_entries "$option"; break ;;
+        ignore) break ;;
     esac
 done
 
@@ -216,18 +98,6 @@ install_terminal_packages () {
     command -v pip || sudo dnf install -y python3-pip
 }
 
-# Add environment variable for ibus
-add_environment_variables_for_ibus () {
-    echo ''                                               >> "$1"
-    echo '# =================== iBUS ===================' >> "$1"
-    echo 'export GTK_IM_MODULE=ibus'                      >> "$1"
-    echo 'export XMODIFIER="@im=ibus"'                    >> "$1"
-    echo 'export DefaultIMModule=ibus'                    >> "$1"
-    echo 'export QT_IM_MODULE=ibus'                       >> "$1"
-    echo 'export GLFW_IM_MODULE=ibus'                     >> "$1"
-    echo '# ============================================' >> "$1"
-}
-
 # Input method packages
 desc_input_method_packages () {
     echo
@@ -239,7 +109,7 @@ install_input_method_packages () {
     # Ibus input
     sudo dnf install -y ibus ibus-chewing
     # Add environment variable for ibus
-    add_environment_variables_for_ibus "${PROFILE}"
+    install_input_method_profile ibus
     echo "ibus environment variables are added to ${PROFILE} ..."
 }
 
@@ -661,22 +531,18 @@ section4_greetings () {
 section4_greetings
 # Set default picom
 if [ ! -f "$HOME/.config/picom/picom.conf" ]; then
-    i3_default_valuechanger.sh picom transparency
+    "$REPO_DIR/config/i3/script/i3_default_valuechanger.sh" picom transparency
 fi
 # Set default flashfocus
 if [ ! -f "$HOME/.config/flashfocus/flashfocus.yml" ]; then
-    i3_default_valuechanger.sh flashfocus opaque
+    "$REPO_DIR/config/i3/script/i3_default_valuechanger.sh" flashfocus opaque
 fi
 # Set default conky
 if [ ! -f "$HOME/.config/conky/conky_config_bindkey" ] \
     && [ -f "$HOME/.config/conky/conky_config_system" ]; then
-    i3_default_valuechanger.sh conky_style minimal
+    "$REPO_DIR/config/i3/script/i3_default_valuechanger.sh" conky_style minimal
 fi
 
-# Post-installation
-echo "Post-installation TODO things"
-echo "(1) set default theme that is not pywal but templates"
-echo "(2) set GTK/QT color theme with lxappearance/(Kvantum, qt5, qt4)"
-echo "(3) set chewing as primary input method"
-echo "(4) flatpak packages installation and customization"
-echo "(5) dotfiles (e.g. .Xresources)"
+# Optional first-login setup and a concise dependency report.
+install_post_setup
+printf '%s\n' 'Log out and back in to load new profile, input-method, and group settings.'

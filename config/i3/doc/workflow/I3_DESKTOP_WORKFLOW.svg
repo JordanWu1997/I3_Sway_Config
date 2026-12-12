@@ -297,7 +297,7 @@
 <title>record</title>
 <path fill="#e0f2fe" stroke="#64748b" d="M2161,-166C2161,-166 1832,-166 1832,-166 1826,-166 1820,-160 1820,-154 1820,-154 1820,-115 1820,-115 1820,-109 1826,-103 1832,-103 1832,-103 2161,-103 2161,-103 2167,-103 2173,-109 2173,-115 2173,-115 2173,-154 2173,-154 2173,-160 2167,-166 2161,-166"/>
 <text text-anchor="middle" x="1996.5" y="-145.8" font-family="DejaVu Sans" font-size="14.00">Recording · Toolkit → r</text>
-<text text-anchor="middle" x="1996.5" y="-130.8" font-family="DejaVu Sans" font-size="14.00">1 display · 2 region · 3 all · Shift hides overlays</text>
+<text text-anchor="middle" x="1996.5" y="-130.8" font-family="DejaVu Sans" font-size="14.00">1 display · 2 region · 3 all · Shift: clean 3→2→1</text>
 <text text-anchor="middle" x="1996.5" y="-115.8" font-family="DejaVu Sans" font-size="14.00">0 or Super+F12 stops</text>
 </g>
 <!-- toolkit&#45;&gt;record -->

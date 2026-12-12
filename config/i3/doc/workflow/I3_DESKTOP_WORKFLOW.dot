@@ -29,7 +29,7 @@ digraph I3DesktopWorkflow {
   unmount [label="Mounted drives · System → u / Shift+u\nSelect several or unmount all", fillcolor="#e0f2fe"];
   system -> {bluetooth unmount};
   capture [label="Screenshot · Toolkit → s\nWindow, focused window, output, all, GUI\nShift crops decorations or hides marked borders", fillcolor="#e0f2fe"];
-  record [label="Recording · Toolkit → r\n1 display · 2 region · 3 all · Shift hides overlays\n0 or Super+F12 stops", fillcolor="#e0f2fe"];
+  record [label="Recording · Toolkit → r\n1 display · 2 region · 3 all · Shift: clean 3→2→1\n0 or Super+F12 stops", fillcolor="#e0f2fe"];
   toolkit -> {capture record};
   toolkit -> local_cli;
   local_cli [label="LocalSend CLI\nFloating terminal for discovery / receiving", fillcolor="#99f6e4"];

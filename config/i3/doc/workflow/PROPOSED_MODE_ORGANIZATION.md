@@ -2,7 +2,7 @@
 
 This is a design proposal, not an implemented keymap. It covers the i3 modes in
 `config/i3/config.d/`; Sway should receive the same navigation changes after the
-i3 behavior is settled. The current generator reports 104 labeled modes and 19
+i3 behavior is settled. The current generator reports 105 labeled modes and 19
 entry paths from normal mode. The goal is to make the common paths predictable
 without removing specialized controls.
 
@@ -33,7 +33,7 @@ must move before the new parent modes can be installed.
 | `Ctrl+Alt+P` | **Media** | `p` playback, `o` output, `i` input, `s` Spotify, `m` MPV | Player and its audio/player children |
 | `Ctrl+Alt+T` | **Capture & tools** | `s` screenshot, `c` screen capture/OCR, `d` dictation, `r` recording, `n` notifications, `l` LocalSend, `k` KDE Connect | Toolkit, Notifications and their children |
 | `Super+Shift+C` | **Appearance** | `w` wallpaper, `v` Variety, `t` theme, `f` fonts, `c` compositor, `n` notification appearance, `b` bar, `y` Conky, `r` reload | Customization, Bar and their children |
-| `Super+Backslash` | **Search & open** | Search files/apps/windows, open links and bookmarks, show help | Omnisearch plus Open URL, AI, Research, C-LINK |
+| `Super+Backslash` | **Search & open** | Search files/apps/windows, open links and bookmarks, show help | Omnisearch plus Open URL, AI, Research |
 
 Keep Insert (`Ctrl+Alt+I`), Vim keys (`Super+Ctrl+[`) and Mouse
 (`Ctrl+Alt+M`) as explicit **persistent modes** outside this hierarchy. Their
@@ -58,7 +58,7 @@ The table accounts for the existing mode families. Names are the current
 | Media | `mode_player`, `mode_audio_input`, `mode_audio_output`, `mode_spotifyd`, `mode_mpv` | Keep playback and volume adjustments; use Rofi for device/playlist choices. |
 | Capture & tools | `mode_toolkit`, `mode_capture`, `mode_dictation`, `mode_screenshot`, `mode_recording`, `mode_misc_tool`, `mode_tool_reload`, `mode_kdeconnect`, `mode_dunst`, `mode_dunst_logger`, `mode_dunst_idle` | Keep capture and notification actions; move miscellaneous/reload choices to searchable tools. |
 | Appearance | All 35 modes in `i3_custom.config`, plus the five modes in `i3_bar.config` | Keep quick wallpaper/theme cycling; replace most value-setting submodes with named Rofi choices. Notification *controls* remain under Capture & tools; notification *appearance* stays here. |
-| Search & open | `mode_open_url`, `mode_ai`, `mode_research`; C-LINK is bound but undefined | Put bookmarks and site groups into Omnisearch; retain `Ctrl+Alt+O` as a transition alias until the new menu is familiar. |
+| Search & open | `mode_open_url`, `mode_ai`, `mode_research` | Put bookmarks and site groups into Omnisearch; retain `Ctrl+Alt+O` as a transition alias until the new menu is familiar. |
 
 ## Navigation contract
 
@@ -94,8 +94,7 @@ The table accounts for the existing mode families. Names are the current
    existing direct aliases during each transition, then remove them when the
    new path has been used successfully.
 6. Keep the generated mode graph and workflow guide synchronized with config;
-   both now report 104 modes. The undefined C-LINK target is deliberately
-   hidden by the graph generator and should be resolved separately.
+   both now report 105 modes. The old undefined C-LINK binding has been removed.
 
 Before applying any keymap change, check `i3 -C`, compare the generated mode
 graph for unreachable states, and exercise entry, Enter, Escape, and one action

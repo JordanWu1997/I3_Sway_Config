@@ -3,16 +3,17 @@
 Reviewed: 2026-12-04. Scope: the repository's **i3/X11** configuration and the
 applications it invokes. This is a walkthrough from a newcomer's point of view,
 followed by a complete function-family inventory and prioritized findings. It
-describes the current files, not the proposed reorganization in
+describes the files as they stood on that date, not the proposed reorganization in
 `PROPOSED_MODE_ORGANIZATION.md`.
 
-**Update, 2026-12-05:** The following review findings have since been addressed
-in i3: Bluetooth key order, selectable/removable-drive unmounting, explicit
-display auto mode and status, no-overlay recording start feedback with
-`Super+F12` stop, screenshot border restoration and focused-output selection,
-and the listed label typos. The walkthrough and findings below remain the
-original 2026-12-04 review; read the [current workflow](I3_WORKFLOW_FSM.md) for
-the new keys. C-LINK and the other unaddressed observations still apply.
+**Status, 2026-12-12:** This is the original 2026-12-04 review, preserved as a
+historical snapshot. The C-LINK binding was removed; screenshots now restore
+the exact borders they change and select the focused output; clean recordings
+show `3, 2, 1` before capture and can be stopped with `Super+F12`. Bluetooth
+key order, removable-drive selection, display auto-mode status, and the listed
+label typos were also addressed. The original findings below describe behavior
+at the review date. Use the [current workflow](I3_WORKFLOW_FSM.md) for current
+behavior.
 
 ## How I reviewed it
 

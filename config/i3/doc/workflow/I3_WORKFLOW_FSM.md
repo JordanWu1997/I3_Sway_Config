@@ -1,12 +1,12 @@
 # i3 desktop workflow
 
 This review follows the current i3 config, mode definitions, Omnisearch scripts, the system
-status script, ranger bindings, and the LocalSend integration (updated 2026-12-05). The
+status script, ranger bindings, and the LocalSend integration (updated 2026-12-12). The
 charts summarize navigation; each mode contains more commands than are drawn here.
 
 - [Whole desktop workflow](I3_DESKTOP_WORKFLOW.svg) · [source](I3_DESKTOP_WORKFLOW.dot)
 - [i3 mode and Rofi overview](I3_WORKFLOW_FSM.svg) · [source](I3_WORKFLOW_FSM.dot)
-- [All 104 i3 mode states](I3_MODE_FSM_ALL.svg) · [source](I3_MODE_FSM_ALL.dot), generated
+- [All 105 i3 mode states](I3_MODE_FSM_ALL.svg) · [source](I3_MODE_FSM_ALL.dot), generated
   from the config by [`tools/gen_mode_fsm.py`](tools/gen_mode_fsm.py)
 - [Omnisearch menu and search flows](OMNISEARCH_WORKFLOW.md)
 
@@ -27,7 +27,7 @@ existing differences are listed in
 | Mounted drives | Ctrl+Alt+S → `u` / Shift+`u` | `u` opens a picker for mounted udiskie devices, including `/mnt/data`, while omitting system mounts (Shift+Enter marks several); Shift+`u` runs udiskie's unmount-all operation |
 | Bluetooth | Ctrl+Alt+S → `b` | `1`/`2` connect/disconnect; Shift+`1` reconnects; `3`/`4` discoverability; `5`/`6` power; `p` pairs |
 | Automatic display layout | Super+Shift+X → `s` / `e` / `d` | Show status / enable and apply / disable. Manual layout changes disable auto mode; while enabled, the next monitor connection or disconnection reapplies the auto profile. System status shows this state. |
-| Screen recording | Ctrl+Alt+T → `r` | `1`/`2`/`3` records the focused display, a region, or all displays; Shift removes the timer and outline and sends a start notification. `0` stops from Recording mode, or Super+F12 stops from normal mode. |
+| Screen recording | Ctrl+Alt+T → `r` | `1`/`2`/`3` records the focused display, a region, or all displays with a timer and outline. Shift+`1`/`2`/`3` shows a `3, 2, 1` notification countdown, closes it, waits for its fade, then records without overlays. `0` stops from Recording mode; Super+F12 stops or cancels from normal mode. |
 | Notification history | Ctrl+Alt+N → `l` → `h` | Newest-first searchable Rofi list; Enter shows the full notification, Escape returns to the list, then closes it |
 | Caffeine | Ctrl+Alt+T, then Shift+C | `1`/`2` enable/disable now; `s` sets the startup default (`1`/`2`), Enter goes back to Caffeine |
 | Toolkit LocalSend | Ctrl+Alt+T, then `l` | Opens `localsend-cli` in a floating terminal, or the installed LocalSend GUI; i3 returns to normal |
@@ -46,7 +46,15 @@ review states. The [fresh-user UX review](I3_FRESH_USER_UX_REVIEW.md) is a
 historical audit and includes menu names and findings from before those flows
 were revised; use the charts and this guide for current navigation.
 
-## Updates (2026-12-05)
+## Updates (2026-12-12)
+
+- Recording mode now names the clean-capture countdown. The countdown closes
+  before capture starts; failure to show, update, or close it cancels capture.
+- The old C-LINK key is absent from the active Open URL mode. The mode generator
+  reports 105 defined modes, 125 entry edges, 86 Enter-to-parent edges, and no
+  undefined targets or unreachable modes.
+
+## Earlier updates (2026-12-05)
 
 - The mode count is 104. Bluetooth keys, removable-drive actions, display auto
   mode, no-overlay recording feedback, and screenshot decoration restoration
@@ -55,9 +63,8 @@ were revised; use the charts and this guide for current navigation.
 - Display auto mode starts on at login. Successful manual layout changes turn it
   off. The watcher reacts only to connected-output changes while it is on;
   System status names what the next plug/unplug event will do.
-- The Open URL `c` target remains undefined and is excluded by `HIDDEN_MODES` in
-  the generator. The generator's “undefined targets: none” applies only after
-  that deliberate exclusion.
+- At this review date, the Open URL `c` target was undefined. It has since been
+  removed from the active config.
 
 ## Earlier review findings (2026-11-07)
 
@@ -80,12 +87,12 @@ were revised; use the charts and this guide for current navigation.
    - Every mode is reachable from normal, and every mode has a label.
    - Ranger's LocalSend keys (`,s`, `,r`) match the shortcut guide.
 
-`i3 -C -c config/i3/config` accepts the config. The generator reports 104 modes,
-124 entry edges, 85 Enter-to-parent edges, and no unreachable modes. This is a
+`i3 -C -c config/i3/config` accepts the config. The generator reports 105 modes,
+125 entry edges, 86 Enter-to-parent edges, and no unreachable modes. This is a
 static review; it does not prove live focus, hotplug, or transfer behavior.
 
-The undefined C-LINK target is omitted from the chart by `HIDDEN_MODES` in
-`tools/gen_mode_fsm.py`.
+The generator retains a `HIDDEN_MODES` exception for privately defined C-LINK,
+but the active config has no C-LINK binding to omit.
 
 ## Regenerating the charts
 

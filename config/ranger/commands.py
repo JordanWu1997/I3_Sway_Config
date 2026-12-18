@@ -17,6 +17,7 @@ import subprocess
 # You always need to import ranger.api.commands here to get the Command class:
 from ranger.api.commands import Command
 from ranger.config.commands import yank as RangerYank
+from plugins.ranger_udisk_menu.mounter import mount
 
 
 class yank(RangerYank):

@@ -132,5 +132,4 @@ configuration {
     /*Size of icon*/
     size: 23.0ch;
 
-
 }

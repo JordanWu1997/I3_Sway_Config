@@ -12,8 +12,9 @@ show_help_message () {
     echo "  i3_backlight_operator.sh [operations] [backlight_levels]"
     echo ""
     echo "OPERATIONS"
-    echo "  [set_focused_display_backlight_with_rofi]: set focused output backlight to input value [10~100]"
-    echo "  [set_all_connected_displays_backlight_with_rofi]: set all connected outputs backlight to input value [10~100]"
+    echo "  [set_focused_display_backlight_with_rofi]: dim focused output (xrandr software dimming) to input value [10~100]"
+    echo "  [set_all_connected_displays_backlight_with_rofi]: dim all connected outputs (xrandr software dimming) to input value [10~100]"
+    echo "  [reset_software_dimming]: undo the software dimming on all connected outputs"
     echo "  [set_xbacklight_with_rofi]: set hardware backlight to input value [1~100]"
     echo "  [set_xbacklight]: set hardware backlight to argument backlight_levels"
     echo "  [inc_xbacklight]: increase hardware backlight by argument backlight_levels"
@@ -57,9 +58,37 @@ show_xbacklight () {
         auto) level=$(read_xbacklight) || level=$(read_brightnessctl) || level= ;;
     esac
     [[ -n $level ]] || { backlight_error 'Could not read a display backlight'; return 1; }
+    # Software dimming (xrandr) darkens on top of the backlight and the
+    # brightness keys do not change it, so say when it is on
+    local body="${level}%" dimmed
+    dimmed=$(dimmed_outputs)
+    [[ -n $dimmed ]] && body+=$'\n'"Software dimming on ${dimmed} (reset: Ctrl+Alt+X, then 0)"
     # The stack tag replaces the previous popup without adding a progress bar.
     notify-send -u low -a 'i3 Displays' -h string:x-dunst-stack-tag:brightness \
-        'Brightness' "${level}%" --icon="$ICON" || true
+        'Brightness' "$body" --icon="$ICON" || true
+}
+
+# Outputs with xrandr software brightness below 100%, e.g. "eDP-1 70%, HDMI-1 50%".
+# --current reads the cached state, so this does not reprobe the monitors.
+dimmed_outputs () {
+    xrandr --current --verbose 2>/dev/null | awk '
+        / connected/ { output = $1 }
+        /^[[:space:]]+Brightness:/ && $2 < 1 {
+            list = list (list ? ", " : "") output " " int($2 * 100 + 0.5) "%"
+        }
+        END { print list }'
+}
+
+# Notify after changing the software dimming: TARGET [PERCENT]
+notify_dimming () {
+    local text
+    if [[ -n $(dimmed_outputs) ]]; then
+        text="$1 dimmed to $2%. Brightness keys do not change this; reset: Ctrl+Alt+X, then 0"
+    else
+        text="Off on all displays"
+    fi
+    notify-send -u low -a 'i3 Displays' -h string:x-dunst-stack-tag:brightness \
+        'Software dimming' "$text" --icon="$ICON" || true
 }
 
 set_backlight () {
@@ -131,25 +160,33 @@ backlight_operation () {
     case $1 in
         "set_focused_display_backlight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(read_level_with_rofi "Set focused display backlight to [10~100]" 10) || return
+            PERCENT=$(read_level_with_rofi "Dim focused display (software) to [10~100]" 10) || return
             # Get focues output display
-            INPUT_LEVEL=$(awk -v value="$INPUT_LEVEL" 'BEGIN { printf "%.2f\n", value / 100 }')
+            INPUT_LEVEL=$(awk -v value="$PERCENT" 'BEGIN { printf "%.2f\n", value / 100 }')
             FOCUS_OUTPUT=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).output')
             # Set backlight
             xrandr \
                 --output "${FOCUS_OUTPUT}" \
                 --brightness "${INPUT_LEVEL}"
+            notify_dimming "${FOCUS_OUTPUT}" "${PERCENT}"
             ;;
         "set_all_connected_displays_backlight_with_rofi")
             # Get backlight input level from user input via rofi
-            INPUT_LEVEL=$(read_level_with_rofi "Set all connected displays backlight to [10~100]" 10) || return
-            INPUT_LEVEL=$(awk -v value="$INPUT_LEVEL" 'BEGIN { printf "%.2f\n", value / 100 }')
+            PERCENT=$(read_level_with_rofi "Dim all displays (software) to [10~100]" 10) || return
+            INPUT_LEVEL=$(awk -v value="$PERCENT" 'BEGIN { printf "%.2f\n", value / 100 }')
             for FOCUS_OUTPUT in $(xrandr | grep ' connected' | awk '{print $1}'); do
                 # Set backlight
                 xrandr \
                     --output "${FOCUS_OUTPUT}" \
                     --brightness "${INPUT_LEVEL}"
             done
+            notify_dimming "All displays" "${PERCENT}"
+            ;;
+        "reset_software_dimming")
+            for FOCUS_OUTPUT in $(xrandr --current | awk '/ connected/ {print $1}'); do
+                xrandr --output "${FOCUS_OUTPUT}" --brightness 1
+            done
+            notify_dimming "All displays"
             ;;
         "set_xbacklight_with_rofi")
             # Get backlight input level from user input via rofi

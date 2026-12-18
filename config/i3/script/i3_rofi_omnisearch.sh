@@ -281,6 +281,7 @@ shortcut_guide_items() {
         'Omnisearch |  Text: Exact/Fuzzy + ALL/ANY; separate terms with ; and exclude with !' \
         'Omnisearch |  File results: Shift+Enter select several, Enter review, Alt+R resume' \
         'Launch     |  Terminal                        Super+Enter' \
+        'Launch     |  Clipboard history               Ctrl+Alt+C' \
         'Windows    |  Focus left/down/up/right        Super+H/J/K/L' \
         'Windows    |  Move left/down/up/right         Super+Shift+H/J/K/L' \
         'Windows    |  Resize or position              Super+Slash' \
@@ -291,11 +292,24 @@ shortcut_guide_items() {
         'Windows    |  Show scratchpad                 Super+G' \
         'Windows    |  Mark focused window             Super+M' \
         'Windows    |  Go to marked window             Super+Apostrophe' \
+        'Windows    |  Switch window (list)            Alt+Tab' \
+        'Windows    |  Resize mode                     Ctrl+Alt+R' \
+        'Windows    |  Mark mode                       Super+Shift+M' \
+        'Windows    |  Titlebar mode                   Super+Shift+T' \
         'Workspace  |  Go to workspace 1-10            Super+1-0' \
         'Workspace  |  Move window to workspace 1-10   Super+Shift+1-0' \
         'Workspace  |  Next / previous workspace       Super+Tab / Super+Shift+Tab' \
+        'Workspace  |  Pick a workspace                Super+Escape' \
         'Modes      |  System controls                 Ctrl+Alt+S' \
         'Modes      |  Toolkit tools                   Ctrl+Alt+T' \
+        'Modes      |  Insert (all keys to the app)    Ctrl+Alt+I' \
+        'Modes      |  Mouse from the keyboard         Ctrl+Alt+M' \
+        'Modes      |  Player and audio devices        Ctrl+Alt+P' \
+        'Modes      |  Notifications                   Ctrl+Alt+N' \
+        'Modes      |  Brightness and night light      Ctrl+Alt+X' \
+        'Modes      |  Gaps                            Ctrl+Alt+G' \
+        'Modes      |  Bar                             Super+Shift+B' \
+        'Modes      |  Open websites                   Ctrl+Alt+O' \
         'Dictation  |  Ctrl+Alt+T, D, hold Space; release to copy' \
         'Dictation  |  Click the result notification to paste' \
         'Notify     |  Browse saved notifications    Super+Backslash, Notifications' \
@@ -306,6 +320,10 @@ shortcut_guide_items() {
         'Modes      |  Window layout                   Super+Shift+W' \
         'Modes      |  Workspace tools                 Super+Shift+P' \
         'Modes      |  Customization                   Super+Shift+C' \
+        'Session    |  Lock screen                     Ctrl+Alt+S, then L' \
+        'Session    |  Log out / reboot / power off    Ctrl+Alt+S, then Shift+E/R/P' \
+        'Session    |  Suspend / hibernate             Ctrl+Alt+S, then Shift+S/H' \
+        'Session    |  Reload config / restart i3      Super+R / Super+Shift+R' \
         'Capture    |  Screenshot selection            Print Screen' \
         'Capture    |  Active window screenshot        Super+Print Screen' \
         'Media      |  Volume up/down                  Volume keys' \
@@ -314,21 +332,68 @@ shortcut_guide_items() {
 
 show_all_keybindings() {
     # This is a guide: selecting a row must never run an arbitrary i3 command.
-    awk '
-        /^[[:space:]]*mode[[:space:]]/ && /\{[[:space:]]*$/ {
-            mode=$0
-            sub(/^[[:space:]]*mode[[:space:]]*/, "", mode)
-            sub(/[[:space:]]*\{[[:space:]]*$/, "", mode)
+    # Rows read "Mode | Key | Action". The files are read twice: first for the
+    # mode names ("set $mode_x Name: ..."), then for the bindings.
+    local files=("$HOME"/.config/i3/config.d/*.config)
+    { cat "${files[@]}"; echo '@@BINDINGS@@'; cat "${files[@]}"; } | awk '
+        # Mode name: label text before the first ":" or " ["
+        function mode_name(var) {
+            return (var in name) ? name[var] : var
+        }
+        # Turn an i3 command into a readable action
+        function action(a,   tok, var) {
+            gsub(/exec (--no-startup-id )?/, "", a)
+            gsub(/\$I3_SCRIPT\/|\$HOME\/\.config\/i3\/script\//, "", a)
+            gsub(/"/, "", a)
+            sub(/; *mode default$/, "", a)
+            if (a == "mode default") return "Exit mode"
+            while (match(a, /mode \$mode_[A-Za-z0-9_]+/)) {
+                tok = substr(a, RSTART, RLENGTH)
+                var = tok; sub(/^mode \$/, "", var)
+                a = substr(a, 1, RSTART - 1) "→ " mode_name(var) " mode" substr(a, RSTART + RLENGTH)
+            }
+            return a
+        }
+        $0 == "@@BINDINGS@@" {
+            # Two modes with the same name (e.g. both "System"): name them
+            # after their variable instead ("mode_conky_system" -> "Conky system")
+            for (var in name) seen[name[var]]++
+            for (var in name) if (seen[name[var]] > 1) {
+                label = var; sub(/^mode_/, "", label); gsub(/_/, " ", label)
+                name[var] = toupper(substr(label, 1, 1)) substr(label, 2)
+            }
+            pass = 2; next
+        }
+        pass != 2 {
+            if ($1 == "set" && $2 ~ /^\$mode_/) {
+                var = substr($2, 2); label = $0
+                sub(/^[[:space:]]*set[[:space:]]+\$mode_[A-Za-z0-9_]+[[:space:]]+/, "", label)
+                sub(/:.*/, "", label); sub(/ \[.*/, "", label)
+                name[var] = label
+            }
             next
         }
-        /^[[:space:]]*}[[:space:]]*$/ { mode=""; next }
-        /^[[:space:]]*bindsym[[:space:]]/ {
-            binding=$0
-            sub(/^[[:space:]]*/, "", binding)
-            if (mode == "") print "[Global] " binding
-            else print "[Mode " mode "] " binding
+        /^[[:space:]]*mode[[:space:]]/ && /\{[[:space:]]*$/ {
+            mode = $0
+            sub(/^[[:space:]]*mode[[:space:]]*"?\$?/, "", mode)
+            sub(/"?[[:space:]]*\{[[:space:]]*$/, "", mode)
+            mode = mode_name(mode)
+            next
         }
-    ' "$HOME"/.config/i3/config.d/*.config |
+        /^[[:space:]]*}[[:space:]]*$/ { mode = ""; next }
+        /^[[:space:]]*bindsym[[:space:]]/ {
+            line = $0
+            sub(/^[[:space:]]*bindsym[[:space:]]+/, "", line)
+            while (line ~ /^--/) sub(/^--[a-z-]+[[:space:]]+/, "", line)
+            key = line; sub(/[[:space:]].*/, "", key)
+            cmd = line; sub(/^[^[:space:]]+[[:space:]]+/, "", cmd)
+            gsub(/Mod4/, "Super", key); gsub(/Mod1/, "Alt", key)
+            act = action(cmd)
+            # Escape / Ctrl+[ leave every mode; listing them each time is noise
+            if (mode != "" && act == "Exit mode" && (key == "Escape" || key == "Ctrl+bracketleft")) next
+            printf "%-26s %-24s %s\n", (mode == "" ? "Global" : mode), key, act
+        }
+    ' |
         rofi_menu "All keybindings" -no-custom \
             -mesg 'Read-only guide · Esc: Keybindings · Alt+B: Search' >/dev/null
 }

@@ -1,0 +1,6 @@
+#!/bin/sh
+session="$HOME/.config/i3/script/i3_session.sh"
+if [ -x "$session" ]; then
+    exec "$session" "$@"
+fi
+exec i3 "$@"

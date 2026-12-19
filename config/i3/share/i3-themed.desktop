@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=i3 (themed)
+Comment=i3 with wallpaper colors prepared before startup
+Exec=/usr/local/bin/i3-themed-session
+Type=Application
+DesktopNames=i3

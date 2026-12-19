@@ -7,6 +7,7 @@ umask 077
 state_file="${XDG_STATE_HOME:-$HOME/.local/state}/i3/theme-startup"
 wallpaper="$HOME/.config/i3/share/default_wallpaper"
 provider="$(dirname -- "${BASH_SOURCE[0]}")/i3_palette_provider.sh"
+cache_resources="$HOME/.cache/wal/colors.Xresources"
 
 validate() {
     local mode=${1:-} value
@@ -45,14 +46,20 @@ save() {
     mv -f -- "$temporary" "$state_file"
 }
 
-startup() {
-    local -a saved=(wal9 -s -t)
+load_saved() {
+    saved=(wal9 -s -t)
     if [[ -r $state_file ]]; then
         read -r -a saved < "$state_file" || return 1
     fi
+    (( ${#saved[@]} > 0 )) || { printf 'Saved theme state is empty: %s\n' "$state_file" >&2; return 1; }
     # Older state files stored only `template`, with the colors already cached.
     [[ ${saved[0]} == template && ${#saved[@]} == 1 ]] && saved=(legacy-template)
-    validate "${saved[@]}" || return 1
+    validate "${saved[@]}"
+}
+
+startup() {
+    local -a saved
+    load_saved || return 1
     [[ -n ${DISPLAY:-} ]] || { printf 'No X11 DISPLAY is set\n' >&2; return 1; }
     if [[ -r $HOME/.Xresources ]]; then
         xrdb -merge "$HOME/.Xresources" || return 1
@@ -69,9 +76,28 @@ startup() {
     esac
 }
 
+resources() {
+    local -a saved
+    load_saved || return 1
+    case ${saved[0]} in
+        wal9|wal16|builtin|template|legacy-template)
+            [[ -r $cache_resources ]] || { printf 'Saved palette resources are missing: %s\n' "$cache_resources" >&2; return 1; } ;;
+    esac
+    if [[ -r $HOME/.Xresources ]]; then
+        xrdb -load "$HOME/.Xresources" || return 1
+    elif [[ ${saved[0]} == feh ]]; then
+        printf 'Base Xresources are missing: %s/.Xresources\n' "$HOME" >&2
+        return 1
+    fi
+    case ${saved[0]} in
+        wal9|wal16|builtin|template|legacy-template)
+            xrdb -merge "$cache_resources" ;;
+    esac
+}
+
 status() {
-    local -a saved=(wal9 -s -t)
-    [[ -r $state_file ]] && read -r -a saved < "$state_file"
+    local -a saved
+    load_saved || return 1
     case ${saved[0]} in
         wal9|wal16) printf 'Theme | wallpaper palette (%s; startup: default wallpaper; %s)\n' "${saved[0]}" "${saved[*]:1}" ;;
         builtin) printf 'Theme | pywal built-in: %s (startup: default wallpaper)\n' "${saved[1]:-unknown}" ;;
@@ -106,6 +132,7 @@ case ${1:-} in
     save) shift; save "$@" ;;
     startup) [[ $# == 1 ]] || exit 2; startup ;;
     fallback) [[ $# == 1 ]] || exit 2; fallback ;;
+    resources) [[ $# == 1 ]] || exit 2; resources ;;
     status) [[ $# == 1 ]] || exit 2; status ;;
-    *) printf 'Usage: %s {validate|save MODE [OPTIONS...]|startup|fallback|status}\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s {validate|save MODE [OPTIONS...]|startup|fallback|resources|status}\n' "$0" >&2; exit 2 ;;
 esac

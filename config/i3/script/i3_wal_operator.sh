@@ -32,6 +32,14 @@ pick_builtin() {
     printf '%s\n' "$choice"
 }
 
+apply_local_template() {
+    local name=$1
+    "$state" validate template "$name" || fail 'Invalid local template name'
+    "$provider" template "$name" || fail "Could not apply local template: $name"
+    "$state" save template "$name" || fail 'Template applied, but startup choice could not be saved'
+    message="Local template: $name. Current wallpaper kept; startup uses the default wallpaper."
+}
+
 operation=${1:-}
 (( $# )) && shift
 reload_all=0
@@ -64,10 +72,11 @@ case $operation in
         name=$("$script_dir/i3_apply_template_theme.sh" --select); result=$?
         (( result == 130 )) && exit 0
         (( result == 0 )) || fail 'Could not select a local template'
-        "$state" validate template "$name" || fail 'Invalid local template name'
-        "$provider" template "$name" || fail "Could not apply local template: $name"
-        "$state" save template "$name" || fail 'Template applied, but startup choice could not be saved'
-        message="Local template: $name. Current wallpaper kept; startup uses the default wallpaper."
+        apply_local_template "$name"
+        ;;
+    apply_template)
+        (( $# == 1 )) || fail 'Specify one local template name'
+        apply_local_template "$1"
         ;;
     disable_wal)
         [[ -r $HOME/.Xresources ]] && xrdb -load "$HOME/.Xresources" || fail 'Could not restore base Xresources'
@@ -76,8 +85,11 @@ case $operation in
         message='Wallpaper only. Startup uses the default wallpaper.'
         ;;
     status) "$state" status; exit $? ;;
-    show_status) notify low 'Current theme' "$("$state" status)"; exit 0 ;;
-    *) printf 'Usage: %s {enable_9_color_wal|enable_16_color_wal|choose_builtin|disable_wal_and_apply_template|disable_wal|status}\n' "$0" >&2; exit 2 ;;
+    show_status)
+        status_text=$("$state" status) || fail 'Saved theme state is invalid'
+        notify low 'Current theme' "$status_text"
+        exit 0 ;;
+    *) printf 'Usage: %s {enable_9_color_wal|enable_16_color_wal|choose_builtin|disable_wal_and_apply_template|apply_template NAME|disable_wal|status|show_status} [--reload-all]\n' "$0" >&2; exit 2 ;;
 esac
 
 i3-msg -q reload >/dev/null || fail 'Theme selected, but i3 could not reload'

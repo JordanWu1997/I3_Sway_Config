@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 
 ICON="$HOME/.config/i3/share/64x64/reload.png"
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+I3_SCRIPT=${I3_SCRIPT:-$SCRIPT_DIR}
 
 report_reload () {
     local label=$1 status=$2
@@ -24,10 +26,10 @@ show_help_message () {
     echo "  i3_reload_operator.sh [options]"
     echo ""
     echo "OPTIONS"
-    echo "  [all]: reload conky, dunct, i3bar, zathura and vis"
+    echo "  [all]: reload dunst, conky, i3bar, zathura and vis"
     echo "  [conky]: reload conky (system monitor)"
     echo "  [dunst]: reload dunst (notifier)"
-    echo "  [i3bar]: reload i3bari (status bar)"
+    echo "  [i3bar]: reload i3bar (status bar)"
     echo "  [zathura]: reload zathura (PDF viewer)"
     echo "  [vis]: reload vis (cli-visualizer) "
     echo "  [Xresources]: reload X resources"
@@ -76,7 +78,7 @@ reload_zathura () {
 }
 
 reload_Xresources  () {
-    if xrdb "$HOME/.Xresources"; then
+    if "$SCRIPT_DIR/i3_theme_state.sh" resources && i3-msg -q reload >/dev/null; then
         report_reload "Xresources reloaded" 0
     else
         report_reload "Xresources" 1
@@ -125,13 +127,20 @@ reload_pipeline () {
         'Xresources')
             reload_Xresources
             ;;
-        *)
-            show_wrong_usage_message
-            echo
+        'help'|'-h'|'--help')
             show_help_message
-            exit
+            ;;
+        *)
+            show_wrong_usage_message >&2
+            echo
+            show_help_message >&2
+            return 2
     esac
 }
 
 # Main
-reload_pipeline "$@"
+if (( $# != 1 )); then
+    show_help_message >&2
+    exit 2
+fi
+reload_pipeline "$1"

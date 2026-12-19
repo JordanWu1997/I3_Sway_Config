@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Local template picker. The palette provider applies the selected template.
 set -u
+set -o pipefail
 template_dir="$HOME/.config/i3/theme/templates"
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
 
@@ -25,9 +26,5 @@ else
     else
         name=$(select_template) || exit $?
     fi
-    "$script_dir/i3_theme_state.sh" validate template "$name" || exit 2
-    "$script_dir/i3_palette_provider.sh" template "$name" || exit 1
-    "$script_dir/i3_theme_state.sh" save template "$name" || exit 1
-    i3-msg -q reload >/dev/null || exit 1
-    notify-send -a 'i3 Theme' -u low 'Theme changed' "Local template: $name. Startup uses the default wallpaper." || true
+    "$script_dir/i3_wal_operator.sh" apply_template "$name"
 fi

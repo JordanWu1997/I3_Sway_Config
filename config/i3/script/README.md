@@ -1,5 +1,33 @@
-# Script for I3WM
-Script for I3WM function support
+# i3 scripts
+
+The scripts here implement i3 modes, session services, and small command-line
+operators. `config.d/` owns keybindings; scripts own behavior and state. Run an
+operator with its operation name from a terminal to exercise it without i3's
+mode UI.
+
+## Script map
+
+| Area | Main entry points | Responsibility |
+| --- | --- | --- |
+| Login and theme | `i3_session.sh`, `i3_theme_state.sh`, `i3_wal_operator.sh`, `i3_palette_provider.sh` | Prepare colors before i3 starts; apply and save theme choices. |
+| Application refresh | `i3_reload_operator.sh` | Run the same reload actions used by Reload mode and Shift theme actions. |
+| Displays | `i3_display_automode.sh`, `i3_display_hotplug_watcher.sh`, `i3_display_operator.sh`, `display_profiles/` | Detect monitor changes, select ordered profiles, and handle manual controls. |
+| Toolkit | `i3_toolkit_operator.sh`, `i3_screen_record.sh`, `i3_flameshot_operator.sh` | Launch utilities, recording, and screenshots. |
+| Search | `i3_rofi_omnisearch.sh`, `i3_pdf_menu.sh`, `i3_pdf_search.py` | Search and open files or PDFs. |
+| Windows and workspaces | `i3_window_operator.sh`, `i3_workspace_operator.sh`, `i3_mark_operator.sh` | Move, arrange, and mark containers. |
+| Session views | `i3_system_status.sh`, `i3_session_env.sh`, `i3_single_instance.sh` | Show current state and scope background processes to the i3 session. |
+
+Keep selection and notifications in an operator, persistence in the state
+script, and external program calls in the provider when adding a theme source.
+Use the script's own directory to call a sibling script; a terminal or a login
+session may not export `I3_SCRIPT`. Keep file names and arguments quoted so
+paths with spaces work. `i3_apply_template_theme.sh` remains a direct-call
+compatibility entry point and delegates application to `i3_wal_operator.sh`.
+
+For a quick static check, run `bash -n config/i3/script/*.sh
+config/i3/script/display_profiles/*.sh` and `i3 -C -c config/i3/config`
+from the repository root. The second command needs a writable
+`XDG_RUNTIME_DIR`.
 
 ## Theme startup and wal colors
 
@@ -43,6 +71,26 @@ the existing consumers in `~/.cache/wal/`: at least `colors.Xresources`,
 kitty, and rofi files if those integrations are used. The cache path remains
 wal-named for compatibility with those consumers. Pywal built-in palettes are
 listed by `wal --theme` and applied with `wal --theme NAME`.
+Reload mode's `7` restores base Xresources and then merges the selected cached
+palette before reloading i3. It does not regenerate colors or change the
+wallpaper. If the saved palette cache is missing, the action fails before
+replacing the active Xresources.
+Reload mode's Vis action writes `~/.config/vis/colors/wal` even when Vis is
+closed; it signals running Vis processes when present.
+
+## Maintenance notes
+
+The directory contains 93 script and support files. The largest entry points
+are `i3_rofi_omnisearch.sh`, `i3_window_operator.sh`, and `i3_pdf_menu.sh`.
+Keep their existing commands stable when extracting internal search, window,
+or PDF helpers; their mode bindings and callers rely on those commands.
+
+`i3_wallpaper_operator.sh`, `i3_wal_operator.sh`, and `i3_i3lock_operator.sh`
+read `~/.fehbg` separately. Their parsing and handling of missing files differ.
+A shared read-only wallpaper-path helper is the next useful extraction when
+changing the wallpaper or lock flow. The theme, display, and recording scripts
+already have dedicated state or provider helpers; add behavior there instead
+of copying state logic into a mode controller.
 
 ## Screen recording
 

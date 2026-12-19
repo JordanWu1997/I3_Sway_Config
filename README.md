@@ -55,6 +55,7 @@ Created by [gh-md-toc](https://github.com/ekalinin/github-markdown-toc)
 <details open>
 
 - `config/`: Contains all configuration files (i3, sway, kitty, rofi, etc.) and scripts.
+- [i3 script map and maintenance guide](config/i3/script/README.md): entry points, theme state, display profiles, and checks.
 - `installation/`: Contains installation scripts for different Linux distributions.
 - `demo/`: Screenshots and demo assets.
 - `dotfile/`: Shell configuration snippets (to be added to `.bashrc`, `.zshrc`, etc.).

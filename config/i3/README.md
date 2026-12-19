@@ -42,8 +42,9 @@ Document problems I met in customization of i3 wm, backup configurations and som
 
 ## script
 
-Scripts for i3 wm working environment customized for my favored workflow
-(`i3_<topic>_operator.sh` scripts take an operation argument, run one without arguments for help)
+Scripts for the i3 workflow. See the [script map and maintenance guide](script/README.md)
+for entry points, state boundaries, and verification commands. Operators take
+an operation argument; behavior for no arguments varies by script.
 
 ## share
 

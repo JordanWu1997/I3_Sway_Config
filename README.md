@@ -236,6 +236,14 @@ Note: the term "window" used in this configuration actually refers to "container
     - `install_apt_ubuntu_2404_LTS.sh`: for Ubuntu 24.04 LTS
     - `install_apt_ubuntu_2204_LTS.sh`: for Ubuntu 22.04 LTS
     - `install_dnf.sh`: for Fedora (dnf package manager)
+- At the login screen, choose **i3 (themed)** to apply the saved wal colors before
+  i3 starts. On an existing installation, run
+  `./installation/install_i3_themed_session.sh` once to add that session entry.
+  The stock **i3** entry still applies wal, then reloads i3 after it finishes.
+  Theme mode uses `1`/`2` for wallpaper palettes, `3` for pywal built-in
+  palettes, `4` for downloaded local templates, and `0` for wallpaper only.
+  Shift with `1`–`4` also refreshes theme-aware applications; `s` shows the
+  saved choice. The themed-session installer prepares the local templates.
 - Includes
   - __1. Add Environment Variables__
     - Add `I3_SCRIPT` to `$PATH` to dotfile

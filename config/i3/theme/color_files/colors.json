@@ -1,5 +1,5 @@
 {
-    "wallpaper": "/home/jordankhwu/.config/i3/share/default_wallpaper",
+    "wallpaper": "None",
     "alpha": "100",
 
     "special": {
@@ -9,13 +9,13 @@
     },
     "colors": {
         "color0": "COLOR0",
-        "color1": "COLOR9",
-        "color2": "COLOR10",
-        "color3": "COLOR11",
-        "color4": "COLOR12",
-        "color5": "COLOR13",
-        "color6": "COLOR14",
-        "color7": "COLOR15",
+        "color1": "COLOR1",
+        "color2": "COLOR2",
+        "color3": "COLOR3",
+        "color4": "COLOR4",
+        "color5": "COLOR5",
+        "color6": "COLOR6",
+        "color7": "COLOR7",
         "color8": "COLOR8",
         "color9": "COLOR9",
         "color10": "COLOR10",

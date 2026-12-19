@@ -37,6 +37,7 @@ collect_status() {
     component_status i3_RF_device_operator.sh 'Radio blocks'
     component_status i3_pulseaudio_notification.sh Audio
     notification_status
+    component_status i3_theme_state.sh Theme
 }
 
 # ------------------------------------------------------------------

@@ -1,23 +1,24 @@
 #!/usr/bin/env bash
+# Install selectable local templates from pywal's bundled dark and light themes.
+set -euo pipefail
 
-THEME_DIR="$HOME/.config/i3/theme"
-TEMPLATE_DIR="${THEME_DIR}/templates"
-PYWAL_COLORSCHEME="pywal/pywal/colorschemes/dark"
-PYWAL_COLORSCHEME_DIR="${THEME_DIR}/${PYWAL_COLORSCHEME}"
-NUM_COLOR=9
-APPLY_NOW='no'
+theme_dir=${1:-$HOME/.config/i3/theme}
+file_templates=${2:-$(dirname -- "${BASH_SOURCE[0]}")/color_files}
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+[[ -d $file_templates ]] || { printf 'Theme file templates are missing: %s\n' "$file_templates" >&2; exit 1; }
 
-# Copy files in pywal from github
-if [ ! -d "${TEMPLATE_DIR}" ]; then
-    ${THEME_DIR}/copy_wal_templates.sh ${THEME_DIR} ${PYWAL_COLORSCHEME}
-fi
+"$script_dir/copy_wal_templates.sh" "$theme_dir"
 
-# Generate color files from template color files and pywal colorscheme files
-JSON_FILES=$(command ls "${PYWAL_COLORSCHEME_DIR}/")
-for JSON_FILE in ${JSON_FILES[@]}; do
-    echo "Generate color files: ${JSON_FILE} ..."
-    TEMPLATE=$(basename ${JSON_FILE} .json)
-    "${THEME_DIR}/generate_color_files_for_template.sh" \
-        "${TEMPLATE_DIR}/${TEMPLATE}/${TEMPLATE}_colors" \
-        "${THEME_DIR}/color_files" ${NUM_COLOR} ${APPLY_NOW}
+generated=0
+for palette in "$theme_dir"/templates/*/*_colors; do
+    [[ -f $palette ]] || continue
+    directory=${palette%/*}
+    complete=1
+    for file in colors colors.sh colors.Xresources colors.json colors-kitty.conf colors-rofi-dark.rasi; do
+        [[ -f $directory/$file ]] || complete=0
+    done
+    (( complete )) && continue
+    "$script_dir/generate_color_files_for_template.sh" "$palette" "$file_templates" 16 no
+    (( generated += 1 ))
 done
+printf 'Generated %d selectable local theme templates in %s\n' "$generated" "$theme_dir/templates"

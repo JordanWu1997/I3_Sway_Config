@@ -1,69 +1,33 @@
 #!/usr/bin/env bash
+# Local template picker. The palette provider applies the selected template.
+set -u
+template_dir="$HOME/.config/i3/theme/templates"
+script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
 
-THEME_TEMPLATE_DIR="$HOME/.config/i3/theme/templates"
-WAL_DIR="$HOME/.cache/wal"
-FILE_NAME_LIST=( \
-    colors \
-    colors.sh \
-    colors.Xresources \
-    colors.json \
-    colors-kitty.conf \
-    colors-rofi-dark.rasi \
-)
-ICON="$HOME/.config/i3/share/64x64/paint_palette.png"
-
-show_available_theme_templates () {
-    echo Available Templates:
-    for THEME in $(command ls -D ${THEME_TEMPLATE_DIR}/); do
-        echo "  $THEME"
-    done
+select_template() {
+    [[ -d $template_dir ]] || { printf 'No local templates at %s\n' "$template_dir" >&2; return 1; }
+    local choices name
+    choices=$(find "$template_dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E '^[[:alnum:]_.-]+$' | sort)
+    [[ -n $choices ]] || { printf 'No local templates at %s\n' "$template_dir" >&2; return 1; }
+    name=$(printf '%s\n' "$choices" | rofi -dmenu -i -p 'Local theme template') || return 130
+    [[ -n $name ]] || return 130
+    grep -Fxq -- "$name" <<< "$choices" || return 1
+    printf '%s\n' "$name"
 }
 
-verify_input_template () {
-    if [[ ! $(command ls -D ${THEME_TEMPLATE_DIR/}) =~ $1 ]]; then
-        show_available_theme_templates
-        false
-    else
-        true
-    fi
-}
-
-replace_all_wal_color_files () {
-    # Replace Files
-    for file in ${FILE_NAME_LIST[@]}; do
-        echo "${THEME_TEMPLATE_DIR}/$1/${file}"
-        command cp "${THEME_TEMPLATE_DIR}/$1/${file}" "${WAL_DIR}/" || return 1
-    done
-}
-
-reload_after_replacement () {
-    # Reload Xresources
-    xrdb -load ~/.Xresources || return 1
-    # Reload i3
-    i3-msg reload >/dev/null || return 1
-}
-
-# Main
-if [ -z $1 ]; then
-    THEME=$(command ls -D ${THEME_TEMPLATE_DIR}/ | rofi -dmenu -i -p "Theme Templates")
-    # Cancelled: exit 130 (not 0) so callers such as
-    # `i3_wal_operator.sh disable_wal_and_apply_template` stop instead of going on
-    if [[ -z ${THEME} ]]; then
-        exit 130
-    fi
-    if replace_all_wal_color_files "$THEME" && reload_after_replacement; then
-        notify-send -a 'i3 Theme' -u low 'Theme applied' "$THEME" --icon="$ICON"
-    else
-        notify-send -a 'i3 Theme' -u critical 'Theme change failed' "$THEME" --icon="$ICON"
-        exit 1
-    fi
+if [[ ${1:-} == --select ]]; then
+    [[ $# == 1 ]] || exit 2
+    select_template
 else
-    if verify_input_template $1; then
-        if replace_all_wal_color_files "$1" && reload_after_replacement; then
-            notify-send -a 'i3 Theme' -u low 'Theme applied' "$1" --icon="$ICON"
-        else
-            notify-send -a 'i3 Theme' -u critical 'Theme change failed' "$1" --icon="$ICON"
-            exit 1
-        fi
+    if (( $# )); then
+        [[ $# == 1 ]] || exit 2
+        name=$1
+    else
+        name=$(select_template) || exit $?
     fi
+    "$script_dir/i3_theme_state.sh" validate template "$name" || exit 2
+    "$script_dir/i3_palette_provider.sh" template "$name" || exit 1
+    "$script_dir/i3_theme_state.sh" save template "$name" || exit 1
+    i3-msg -q reload >/dev/null || exit 1
+    notify-send -a 'i3 Theme' -u low 'Theme changed' "Local template: $name. Startup uses the default wallpaper." || true
 fi

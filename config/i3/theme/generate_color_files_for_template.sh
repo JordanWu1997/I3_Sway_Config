@@ -117,15 +117,10 @@ add_colors_to_color_file () {
             sed -i "s/COLOR15;$/$COLOR15\;/g" $2
             ;;
         "wal_json_file")
-            sed -i "s/COLOR0/$COLOR0/g" $2
-            sed -i "s/COLOR8/$COLOR8/g" $2
-            sed -i "s/COLOR9/$COLOR9/g" $2
-            sed -i "s/COLOR10/$COLOR10/g" $2
-            sed -i "s/COLOR11/$COLOR11/g" $2
-            sed -i "s/COLOR12/$COLOR12/g" $2
-            sed -i "s/COLOR13/$COLOR13/g" $2
-            sed -i "s/COLOR14/$COLOR14/g" $2
-            sed -i "s/COLOR15/$COLOR15/g" $2
+            for i in {15..0}; do
+                color_name="COLOR$i"
+                sed -i "s/$color_name/${!color_name}/g" "$2"
+            done
             ;;
         *)
             echo "wrap_by_single_quote", "no_wrap", "end_with_semi_column", "wal_json_file"

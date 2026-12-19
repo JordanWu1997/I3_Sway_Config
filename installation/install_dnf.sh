@@ -231,6 +231,7 @@ install_i3_packages () {
     #sudo dnf copr enable fuhrmann/i3-gaps
     #sudo dnf install -y i3-gaps
     sudo dnf install -y i3
+    "$REPO_DIR/installation/install_i3_themed_session.sh"
     # i3 tools
     /usr/bin/python -m pip install autotiling flashfocus i3-workspace-swap i3-resurrect --user
     sudo dnf install -y dunst rofi

@@ -1,6 +1,49 @@
 # Script for I3WM
 Script for I3WM function support
 
+## Theme startup and wal colors
+
+Choose **i3 (themed)** at the X11 login screen. Its session launcher runs the
+saved theme before i3 reads `set_from_resource`, so window and bar colors are
+correct on the first config parse. The i3 installers register this extra login
+entry. On an existing installation, run
+`installation/install_i3_themed_session.sh` from the repository once, then
+select the new entry when logging in. The stock **i3** entry still works: it
+applies the theme and reloads i3 after wal finishes, so colors may change once
+just after login.
+
+Theme mode saves its 9/16-color choice and `-s`, `-t`, and `--saturate` options
+in `$XDG_STATE_HOME/i3/theme-startup` (or `~/.local/state/i3/theme-startup`);
+it no longer edits
+`~/.config/i3/config`. When no state exists, startup uses 9 colors with `-s -t`.
+Press `1`/`2` to generate a 9/16-color palette from the current wallpaper,
+`3` to select a pywal built-in palette, `4` to select a downloaded local
+template, `0` for wallpaper only, or `s` to see the saved choice. Shift with
+`1`–`4` applies the same choice and runs Reload mode's `all` pipeline for
+Conky, i3bar, dunst, zathura, and vis, including its normal notifications.
+Theme changes also report the palette source and startup behavior. The System
+view also shows the saved theme. Changes to a built-in palette or local
+template keep the current wallpaper; a new session uses the configured default
+wallpaper. A failed theme preparation is logged at
+`$XDG_STATE_HOME/i3/theme-startup.log` (or
+`~/.local/state/i3/theme-startup.log`); i3 still starts with
+its built-in fallback colors.
+Local template folder names may contain letters, digits, `_`, `-`, and `.`.
+Installing the **i3 (themed)** session also downloads pywal's bundled dark and
+light color schemes and generates local templates under
+`~/.config/i3/theme/templates/`. Light templates have a `light-` prefix.
+Rerunning the installer keeps edited source palettes and skips complete output
+templates.
+
+`i3_palette_provider.sh` is the generator boundary. The theme controller
+selects a source, saves it, reloads i3, and reports the result. Startup calls
+the same provider. A replacement generator should write the files expected by
+the existing consumers in `~/.cache/wal/`: at least `colors.Xresources`,
+`colors`, and `colors.sh` for i3, dunst, conky, and vis; include the JSON,
+kitty, and rofi files if those integrations are used. The cache path remains
+wal-named for compatibility with those consumers. Pywal built-in palettes are
+listed by `wal --theme` and applied with `wal --theme NAME`.
+
 ## Screen recording
 
 `i3_screen_record.sh` records X11 video to `~/Videos` as MP4. In Toolkit →

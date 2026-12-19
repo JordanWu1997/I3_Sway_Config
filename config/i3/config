@@ -80,19 +80,19 @@ set $default_conky_opacity 64
 # For i3 container/window color setup
 # -- https://www.reddit.com/r/i3wm/comments/9gp9s1/how_to_make_pywal_change_border_colors/
 
-# Startup wallpaper (auto theme with pywal, use wal instead of old feh)
-# NOTE: Sometimes wal colors won't be loaded by i3 the first time setup. If it happens,
-#       try (1) logout and enter i3 again (2) just simply restart whole i3.
+# The "i3 (themed)" login session applies the saved theme before i3 starts, so
+# set_from_resource below reads the current colors on the first parse. A stock
+# i3 session applies the same theme here and reloads once wal has finished.
+# Theme mode saves options in ~/.local/state/i3/theme-startup (or XDG_STATE_HOME).
 # NOTE: Original pywal only provides 9-color (basic 8-colors + light dark) template, but
 #       sometimes light dark is not set well. Try sonjiku/pywal to provide better template.
 # NOTE: sonjiku/pywal [https://github.com/sonjiku/pywal] provides both 9-color and 16-color
 #       template. But 16-color template uses interpolation for dark colors, this makes it
 #       too faint for other TUI applications.
 
-# Startup-Wal (DO NOT MOVE current and following line unless you know what you are doing)
-exec --no-startup-id wal --nine -s -t -i $HOME/.config/i3/share/default_wallpaper
+exec --no-startup-id $HOME/.config/i3/script/i3_theme_state.sh fallback
 
-# Load colors from Xresource (Pywal)
+# Load colors from Xresources (the palette provider writes i3wm.color0-15)
 # fallback is default value in case resource can't be loaded
 # command         name resource     fallback
 set_from_resource $bg  i3wm.color0  #000000

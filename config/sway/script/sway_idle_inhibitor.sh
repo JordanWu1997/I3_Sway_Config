@@ -17,21 +17,10 @@
 
 I3_SCRIPT="${I3_SCRIPT:-$HOME/.config/i3/script}"
 source "$I3_SCRIPT/i3_single_instance.sh"
+STATE_SCRIPT="$I3_SCRIPT/i3_idle_inhibit_state.sh"
 
 CHECK_SECONDS=30
 INHIBITED_CON=
-
-# A running (not paused) recording from a real input. ".monitor" sources only
-# listen to what is playing (e.g. cava), so they do not count.
-in_call () {
-    local monitors
-    monitors=$(pactl list short sources 2> /dev/null | awk '$2 ~ /\.monitor$/ {print $1}')
-    pactl list source-outputs 2> /dev/null | awk -v monitors=" $(echo $monitors) " '
-        /^Source Output #/   { source = "" }
-        /^[ \t]+Source: /    { source = $2 }
-        /^[ \t]+Corked: no/ && index(monitors, " " source " ") == 0 { found = 1 }
-        END { exit !found }'
-}
 
 con_exists () {
     swaymsg -t get_tree | jq -e --argjson id "$1" 'any(.. | objects; .id? == $id)' > /dev/null
@@ -51,7 +40,7 @@ release () {
 trap 'release; exit 0' TERM INT
 
 while sleep "$CHECK_SECONDS"; do
-    if pgrep -u "$(id -u)" -x swaylock > /dev/null || ! in_call; then
+    if pgrep -u "$(id -u)" -x swaylock > /dev/null || ! "$STATE_SCRIPT" audio_active; then
         release
         continue
     fi

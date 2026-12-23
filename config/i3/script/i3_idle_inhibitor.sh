@@ -28,6 +28,7 @@
 # i3_toolkit_operator.sh disable_caffeine (590 s).
 
 source "$(dirname "$(readlink -f "$0")")/i3_single_instance.sh"
+STATE_SCRIPT="$(dirname "$(readlink -f "$0")")/i3_idle_inhibit_state.sh"
 
 CHECK_SECONDS=30
 # yes while DPMS is off because of this script (so only we turn it back on)
@@ -41,18 +42,6 @@ fullscreen_visible () {
         [.. | objects | select(.type? == "workspace" and (.name as $n | $visible | index($n)) != null)
             | (.nodes[], .floating_nodes[]) | .. | objects | select((.fullscreen_mode? // 0) > 0)]
         | length > 0' > /dev/null
-}
-
-# A running (not paused) recording from a real input. ".monitor" sources only
-# listen to what is playing (e.g. cava), so they do not count.
-in_call () {
-    local monitors
-    monitors=$(pactl list short sources 2> /dev/null | awk '$2 ~ /\.monitor$/ {print $1}')
-    pactl list source-outputs 2> /dev/null | awk -v monitors=" $(echo $monitors) " '
-        /^Source Output #/   { source = "" }
-        /^[ \t]+Source: /    { source = $2 }
-        /^[ \t]+Corked: no/ && index(monitors, " " source " ") == 0 { found = 1 }
-        END { exit !found }'
 }
 
 # Caffeine turns the screen saver off (timeout 0); DPMS is then not ours to manage
@@ -93,7 +82,10 @@ while sleep "$CHECK_SECONDS"; do
         release_dpms
         continue
     fi
-    if fullscreen_visible || in_call; then
+    mode=$("$STATE_SCRIPT" get)
+    if [[ $mode == off ]]; then
+        release_dpms
+    elif fullscreen_visible || "$STATE_SCRIPT" audio_active "$mode"; then
         xset s reset
         hold_dpms
     else

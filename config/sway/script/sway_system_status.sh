@@ -158,7 +158,11 @@ collect_session() {
     elif caffeine_on; then
         lock='off while caffeine is on'
     else
-        lock='on (not during fullscreen or calls)'
+        case $("${I3_SCRIPT:-$HOME/.config/i3/script}/i3_idle_inhibit_state.sh" get 2>/dev/null || printf 'mic') in
+            media) lock='on (bypass: fullscreen, calls, media)' ;;
+            off)   lock='on (idle bypass off)' ;;
+            *)     lock='on (bypass: fullscreen, calls)' ;;
+        esac
     fi
     printf 'Auto-lock on idle | %s\n' "$lock"
     printf 'Autotiling | %s\n' "$(autotiling_mode)"
